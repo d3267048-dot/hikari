@@ -191,30 +191,38 @@ export function charOutline(own) {
     fragmentShader: COMMON + `uniform float uGhost,uDis; uniform sampler2D uBody; varying vec3 vC,vW,vL; varying vec2 vU; varying float vF; void main(){ if(vF>3.5)discard; /* the face has its own drawn lines */ vec3 ic=vF>2.5?texture(uBody,vU).rgb*.8:vC; if(uDis>0.&&texture(uNoise,vL.xy*.9+vL.z*.4).r<uDis*.9)discard; gl_FragColor=vec4(fog(uGhost>.5?vec3(.42,.12,.75):ic*.16,vW),1.); }`,
   });
 }
-export function carMaterial(outline, dents) {
+export function carMaterial(outline, body) { // body = { glsl, tex }: a car that can be bent
   return std({
-    uniforms: U, side: outline ? THREE.BackSide : THREE.FrontSide, defines: dents ? { DENTS: 1 } : {},
-    vertexShader: `attribute vec3 color; attribute float aP; attribute vec4 aD; varying vec3 vC,vN,vW; varying float vP;
-      void main(){ vP=aP; vC=color; vec3 q=position;
+    uniforms: body ? { ...U, uCar: { value: body.tex } } : U, side: outline ? THREE.BackSide : THREE.FrontSide, defines: body ? { BODY: 1 } : {},
+    vertexShader: `attribute vec3 color; attribute float aP; varying vec3 vC,vN,vW; varying float vP;
+      ${body ? body.glsl : ''}
+      void main(){ vP=mod(aP,8.); vC=color; vec3 q=position,l=normal;
       #ifdef USE_INSTANCING_COLOR
-      if(aP>.5&&aP<1.5) vC*=instanceColor;
+      if(vP>.5&&vP<1.5) vC*=instanceColor;
       #endif
-      #ifdef DENTS
-      { // crumple: aD = how badly the front, back, left and right are pushed in
-        float a=sin(q.x*6.3+q.y*4.7)*.5+sin(q.y*8.1+q.x*2.9+q.z*3.3)*.5, f=smoothstep(.75,2.1,q.z)*aD.x, b=smoothstep(.85,2.1,-q.z)*aD.y;
-        q.z-=f*(.52+.26*a); q.z+=b*(.46+.24*a); q.y+=(aD.x*smoothstep(.55,1.1,q.z)*smoothstep(1.75,1.15,q.z)*step(.55,q.y)*.2+f*.07*a+b*.07*a)*step(.4,q.y);
-        float l=smoothstep(.5,.95,q.x)*aD.z,r=smoothstep(.5,.95,-q.x)*aD.w,z=1.-smoothstep(.9,1.7,abs(q.z)); q.x-=l*z*(.24+.14*a); q.x+=r*z*(.24+.14*a);
-        float w=max(max(f,b),max(l,r)*z); vC*=1.-w*(.45+.3*a); if(aP>1.5&&aP<2.5&&max(f,b)>.32)vC*=.12; }
+      #ifdef BODY
+      bend(q,l);
       #endif
       mat4 m=modelMatrix;
       #ifdef USE_INSTANCING
       m=m*instanceMatrix;
       #endif
-      vN=normalize(mat3(m)*normal); vec4 w=m*vec4(q,1.); ${outline ? 'w.xyz+=vN*clamp(.006+distance(cameraPosition,w.xyz)*.0012,.01,.04);' : ''} vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-    fragmentShader: COMMON + `varying vec3 vC,vN,vW; varying float vP; void main(){ ${outline ? 'if(vP>1.5)discard; gl_FragColor=vec4(fog(vec3(.05,.03,.04),vW),1.);' : `
-      vec3 n=normalize(vN),vd=normalize(cameraPosition-vW); float lit=smoothstep(0.,.1,dot(n,uSun))*shadow(vW,n); vec3 c=vC*(mix(uGnd,uSky,n.y*.4+.6)+uSunCol*lit*.9);
-      c+=vC*cityTint(vW)*uNight*.7; vec3 r=reflect(-vd,n); float g=smoothstep(.1,.5,r.y); if(vP>.5&&vP<1.5)c+=(uSky*.35+cityTint(vW+r*20.)*uNight*.3)*smoothstep(.55,.62,texture(uNoise,r.xz*.3+vW.xz*.02).r)*g*.7;
-      if(vP>2.5)c=mix(c,mix(uSky*.9,vec3(.05,.06,.09)+cityTint(vW+r*30.)*.25,uNight),.55+.3*smoothstep(.3,.34,abs(fract(r.x*1.5+.2)-.5))); else if(vP>1.5)c=vC*mix(.9,1.9,uNight);
+      vN=normalize(mat3(m)*l); vec4 w=m*vec4(q,1.); ${outline ? 'w.xyz+=vN*clamp(.006+distance(cameraPosition,w.xyz)*.0012,.01,.04);' : ''} vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+    fragmentShader: COMMON + `varying vec3 vC,vN,vW; varying float vP;
+      #ifdef BODY
+      varying float vD,vG,vE; varying vec3 vQ;
+      #endif
+      void main(){ ${outline ? 'if(vP>1.5)discard; gl_FragColor=vec4(fog(vec3(.05,.03,.04),vW),1.);' : `
+      vec3 n=normalize(vN),vd=normalize(cameraPosition-vW),b=vC; float lamp=1.,hole=0.,crack=0.;
+      #ifdef BODY
+      vec3 fn=normalize(cross(dFdx(vW),dFdy(vW))); if(dot(fn,vd)<0.)fn=-fn; n=normalize(mix(n,fn,smoothstep(.05,.22,abs(vD)))); // bent metal shows its folds
+      float s1=textureLod(uNoise,vQ.zy*vec2(.35,.9)+vQ.x*.21,0.).r,s2=textureLod(uNoise,vQ.zx*.9+vQ.y,0.).r;
+      if(vD<-1.){ b=vec3(.055,.05,.06)*(.7+s2); hole=1.; } else { float sc=smoothstep(.12,.7,vD)*step(.54,s1); b=mix(b,vec3(.42,.42,.44),sc*.75*step(vP,1.5)); b*=1.-clamp(vE*.55*smoothstep(.40,.62,s2)+smoothstep(.3,1.1,vD)*.35,0.,.75); }
+      if(vP>1.5&&vP<2.5)lamp=1.-.92*step(.16,vD); if(vP>2.5){ float g=vD*1.4+vG; vec2 k=vQ.zy*1.7+vQ.x*.6; float r=textureLod(uNoise,k,0.).r,t=textureLod(uNoise,k*2.3+.3,0.).r; crack=smoothstep(.12,.3,g)*(1.-smoothstep(.0,.022,min(abs(fract(r*5.)-.5),abs(fract(t*4.)-.5)))); hole=max(hole,step(.75,g)*step(.5-.14*(g-.75),r)); }
+      #endif
+      float lit=smoothstep(0.,.1,dot(n,uSun))*shadow(vW,n); vec3 c=b*(mix(uGnd,uSky,n.y*.4+.6)+uSunCol*lit*.9);
+      c+=b*cityTint(vW)*uNight*.7; vec3 r=reflect(-vd,n); float g=smoothstep(.1,.5,r.y); if(vP>.5&&vP<1.5&&hole<.5)c+=(uSky*.35+cityTint(vW+r*20.)*uNight*.3)*smoothstep(.55,.62,texture(uNoise,r.xz*.3+vW.xz*.02).r)*g*.7;
+      if(vP>2.5){ if(hole>.5)c=vec3(.03,.03,.04)*(uSky+.3); else c=mix(c,mix(uSky*.9,vec3(.05,.06,.09)+cityTint(vW+r*30.)*.25,uNight),.55+.3*smoothstep(.3,.34,abs(fract(r.x*1.5+.2)-.5))); c=mix(c,uSky*1.1+.12,crack*.8*(1.-hole)); } else if(vP>1.5)c=b*mix(.9,1.9,uNight)*lamp;
       gl_FragColor=vec4(fog(c,vW),1.);`} }`,
   });
 }

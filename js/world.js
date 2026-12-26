@@ -84,7 +84,7 @@ class Leaves {
 }
 
 // ---------- collision ----------
-const CELL = 10, grid = new Map(); let solids = [], stamp = 0;
+const CELL = 10, grid = new Map(); let solids = [], stamp = 0, thinH = false; export const thinHit = () => thinH;
 export function solid(x, z, w, d, h, y = 0) {
   const s = { x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y0: y, y1: y + h, q: 0 }; solids.push(s);
   for (let i = Math.floor(s.x0 / CELL); i <= Math.floor(s.x1 / CELL); i++) for (let j = Math.floor(s.z0 / CELL); j <= Math.floor(s.z1 / CELL); j++) { const k = i * 1000 + j; let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(s); }
@@ -93,12 +93,15 @@ function near(x0, z0, x1, z1, f) { stamp++; for (let i = Math.floor(x0 / CELL); 
 const sidewalk = (x, z) => { const fx = ((x + 40) % P + P) % P, fz = ((z + 40) % P + P) % P; return Math.abs(x) < HALF && Math.abs(z) < HALF && fx > RW && fx < P - RW && fz > RW && fz < P - RW ? .15 : 0; };
 export function groundAt(x, z, y) { let g = sidewalk(x, z); near(x, z, x, z, s => { if (x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1 && s.y1 <= y + .5 && s.y1 > g) g = s.y1; }); return g; }
 export function collide(p, r, y, tall = 1.6) {
-  let hit = false; for (let it = 0; it < 2; it++) near(p.x - r, p.z - r, p.x + r, p.z + r, s => {
+  let hit = false; thinH = false; for (let it = 0; it < 2; it++) near(p.x - r, p.z - r, p.x + r, p.z + r, s => {
     if (s.y1 <= y + .5 || s.y0 >= y + tall) return; const qx = clamp(p.x, s.x0, s.x1), qz = clamp(p.z, s.z0, s.z1); let dx = p.x - qx, dz = p.z - qz; const d = Math.hypot(dx, dz);
-    if (d >= r) return; hit = true; if (d > 1e-5) { p.x = qx + dx / d * r; p.z = qz + dz / d * r; } else { const a = [p.x - s.x0, s.x1 - p.x, p.z - s.z0, s.z1 - p.z], m = a.indexOf(Math.min(...a)); if (m === 0) p.x = s.x0 - r; else if (m === 1) p.x = s.x1 + r; else if (m === 2) p.z = s.z0 - r; else p.z = s.z1 + r; }
+    if (d >= r) return; hit = true; if (s.x1 - s.x0 < 1 && s.z1 - s.z0 < 1) thinH = true; if (d > 1e-5) { p.x = qx + dx / d * r; p.z = qz + dz / d * r; } else { const a = [p.x - s.x0, s.x1 - p.x, p.z - s.z0, s.z1 - p.z], m = a.indexOf(Math.min(...a)); if (m === 0) p.x = s.x0 - r; else if (m === 1) p.x = s.x1 + r; else if (m === 2) p.z = s.z0 - r; else p.z = s.z1 + r; }
   });
   const B = HALF + 10; if (Math.abs(p.x) > B) { p.x = clamp(p.x, -B, B); hit = true; } if (Math.abs(p.z) > B) { p.z = clamp(p.z, -B, B); hit = true; } return hit;
 }
+// a street object standing in this circle that gives way at this speed
+export function breakAt(x, z, r, v) { let b = null; near(x - r, z - r, x + r, z + r, s => { if (b || !s.brk || s.y1 < 0 || v < s.brk.need) return; const dx = x - clamp(x, s.x0, s.x1), dz = z - clamp(z, s.z0, s.z1); if (dx * dx + dz * dz < r * r) b = s.brk; }); return b; }
+export const smallSolids = () => solids.filter(s => s.x1 - s.x0 < 2.8 && s.z1 - s.z0 < 2.8);
 // distance along a ray to the first solid (camera and line of sight)
 export function rayHit(ox, oy, oz, dx, dy, dz, max, thick = 0) {
   let best = max; near(Math.min(ox, ox + dx * max), Math.min(oz, oz + dz * max), Math.max(ox, ox + dx * max), Math.max(oz, oz + dz * max), s => {
