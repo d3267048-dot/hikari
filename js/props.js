@@ -1,6 +1,6 @@
 // Everything modelled in Blender with the shared palette: street furniture, weapons, the coupe, four houses.
 import * as THREE from 'three';
-import { loadPack, hex, TAU } from './util.js';
+import { loadPack, hex, TAU, sees } from './util.js';
 import { buildingMaterial, V3 } from './gfx.js';
 
 let J, get, tex; export const geo = {};
@@ -16,6 +16,8 @@ export async function loadProps() {
 // houses join the building kit
 export function addHouses(kit) { for (const [k, fw, fd] of [['brickA', 13.6, 10.7], ['cafeA', 8.8, 8.2], ['terrace', 13.4, 8.8], ['towerA', 8.4, 8.4]]) { const o = J.p[k], g = geo[k]; kit[k] = { ...o, fw, fd, g, far: farCopy(g, .22), t: tex, list: [], pal: 1 }; } }
 // painted copies with vertex colours for things that move: weapons and the car
+// a car saved whole: corner and index counts, places, indices, normals, colours, kind of surface
+export function solidCar(key) { const b = get(key), [v, n] = new Uint32Array(b, 0, 2), g = new THREE.BufferGeometry(); let o = 8; const A = (name, T, k, norm) => { g.setAttribute(name, new THREE.BufferAttribute(new T(b.slice(o, o += v * k * T.BYTES_PER_ELEMENT)), k, norm)); }; A('position', Float32Array, 3); g.setIndex(new THREE.BufferAttribute(new Uint16Array(b.slice(o, o += n * 2)), 1)); A('normal', Int8Array, 3, true); A('color', Uint8Array, 3, true); A('aP', Uint8Array, 1); return g; }
 const G2 = {};
 export function painted(key) { // key: 'w/ember'
   if (G2[key]) return G2[key]; const [t, n] = key.split('/'), o = J[t][n], g = t === 'p' ? geo[n] : read(key, o), v = o.nv, uv = g.attributes.uv.array, aK = g.attributes.aK.array, c = new Float32Array(v * 3), p = new Float32Array(v), names = J.pal; const white = names.findIndex((q, i) => i === names.length - 1);
@@ -27,8 +29,8 @@ const SEE = { lampA: 190, lampB: 190, traffic: 190, stallA: 130, cartA: 110, lau
 export class Props {
   constructor() { this.by = {}; this.n = 0; }
   add(k, x, y, z, r = 0, s = 1) { (this.by[k] ??= []).push({ x, z, m: new THREE.Matrix4().makeRotationY(r).scale(V3(s, s, s)).setPosition(x, y, z), c: .94 + ((x * 7.3 + z * 3.1) % 1 + 1) % 1 * .12 }); this.n++; }
-  build(G) { const mat = buildingMaterial(tex); this.im = Object.entries(this.by).map(([k, l]) => { const lod = [geo[k], farCopy(geo[k], .018)].map(g => { const m = new THREE.InstancedMesh(g, mat, l.length); m.setColorAt(0, new THREE.Color(1, 1, 1)); m.count = 0; m.frustumCulled = false; m.renderOrder = -6.5; if (CAST.test(k)) m.layers.enable(1); G.add(m); return m; }); return { l, lod, d: SEE[k] || 70 }; }); }
-  cull(cam, dir, dist) { const q = Math.min(1, dist / 340); for (const k of this.im) { const n = [0, 0], far = k.d * q; for (const o of k.l) { const dx = o.x - cam.x, dz = o.z - cam.z, d = Math.hypot(dx, dz); if (d > far) continue; const f = dx * dir.x + dz * dir.z; if (d > 8 && (f < -4 || (d > 25 && f / d < .4))) continue; const i = d > 30 ? 1 : 0, m = k.lod[i]; m.setMatrixAt(n[i], o.m); m.setColorAt(n[i]++, COL.setRGB(o.c, o.c, o.c)); } k.lod.forEach((m, i) => { m.count = n[i]; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }); } }
+  build(G) { const mat = buildingMaterial(tex); this.im = Object.entries(this.by).map(([k, l]) => { const lod = [geo[k], farCopy(geo[k], .018)].map(g => { const m = new THREE.InstancedMesh(g, mat, l.length); m.setColorAt(0, new THREE.Color(1, 1, 1)); m.count = 0; m.frustumCulled = false; m.renderOrder = -6.5; G.add(m); return m; }); return { l, lod, d: SEE[k] || 70, cast: CAST.test(k) }; }); }
+  cull(cam, dist) { const q = Math.min(1, dist / 340); for (const k of this.im) { const n = [0, 0], far = k.d * q; for (const o of k.l) { const dx = o.x - cam.x, dz = o.z - cam.z, d = Math.hypot(dx, dz); if (d > far) continue; if (!sees(dx, dz, 3)) continue; const i = d > 30 ? 1 : 0, m = k.lod[i]; m.setMatrixAt(n[i], o.m); m.setColorAt(n[i]++, COL.setRGB(o.c, o.c, o.c)); } k.lod.forEach((m, i) => { m.count = n[i]; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }); } }
 }
 const COL = new THREE.Color();
 export { TAU };

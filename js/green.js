@@ -1,6 +1,6 @@
 // Living greenery: trees grown in Blender (trunks, branches, twig ends), leaf and blossom cards, grass, flowers, fallen petals, birds.
 import * as THREE from 'three';
-import { rng, clamp, hex, TAU } from './util.js';
+import { rng, clamp, hex, TAU, sees, coarse } from './util.js';
 import { buildingMaterial, foliageMaterial, leafShadow, V3, U } from './gfx.js';
 
 // ---------- leaf atlas, 4 x 2 tiles: 0 leaves, 1 blossom, 2 grass, 3 field flowers, 4 fallen petals, 5 maple, 6 shrub, 7 fallen leaves ----------
@@ -30,7 +30,7 @@ function woodGeometry(o) {
   const g = new THREE.BufferGeometry(), n = o.v.length / 3, ix = []; for (let i = 0; i < o.f.length; i += 4) { const [a, b, c, d] = o.f.slice(i, i + 4); ix.push(a, b, c, a, c, d); }
   g.setAttribute('position', new THREE.Float32BufferAttribute(o.v, 3)); g.setIndex(ix); g.computeVertexNormals(); const s = new Float32Array(n * 2), N = g.attributes.normal.array; for (let i = 0; i < n; i++) { s[i * 2] = Math.atan2(N[i * 3], N[i * 3 + 2]) * .35; s[i * 2 + 1] = o.v[i * 3 + 1]; }
   g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2).fill(.5), 2)); g.setAttribute('aS', new THREE.BufferAttribute(s, 2)); for (const [k, v] of [['aK', 0], ['aI', 0], ['aM', 2]]) g.setAttribute(k, new THREE.BufferAttribute(new Uint8Array(n).fill(v), 1));
-  const far = g.clone(); far.setIndex(ix.slice(0, 40 * 6)); return [g, far];
+  const far = g.clone(); far.setIndex(ix.slice(0, 40 * 6)); return [g, far, coarse(far, .45, THREE.BufferGeometry)];
 }
 function crownGeometry(o, tile, seed) {
   const R = rng(seed), P = [], seen = {}; for (let i = 0; i < o.t.length; i += 3) { const p = [o.t[i], o.t[i + 1], o.t[i + 2]], k = p.map(v => Math.round(v / .62)).join(); if (!seen[k] && p[1] > 2.05) { seen[k] = 1; P.push(p); } }
@@ -52,9 +52,9 @@ export class Grove {
   build(G) {
     const by = {}; for (const t of this.list) { t.m4 = new THREE.Matrix4().makeRotationY(t.r).scale(V3(t.s, t.s * (.94 + (t.r % .12)), t.s)).setPosition(t.x, t.y, t.z); (by['w' + t.m] ??= []).push(t); (by[t.kind + t.m] ??= []).push(t); }
     for (const [k, l] of Object.entries(by)) { const wood = k[0] === 'w' && k.length === 2, m = l[0].m, kind = l[0].kind, geo = wood ? this.woodG[m] : this.crownG[k] ??= crownGeometry(kinds[m], LOOKS[kind][0], 7 + m), mat = wood ? this.wood : this.mat[kind === 'pink' || kind === 'maple' ? kind : 'leaf'];
-      const lod = geo.map(g => { const o = new THREE.InstancedMesh(g, mat, l.length); o.setColorAt(0, new THREE.Color(1, 1, 1)); o.frustumCulled = false; o.count = 0; o.layers.enable(wood ? 1 : 2); o.renderOrder = wood ? -4 : -3; G.add(o); return o; }); this.im.push({ l, lod, wood }); }
+      const lod = geo.map(g => { const o = new THREE.InstancedMesh(g, mat, l.length); o.setColorAt(0, new THREE.Color(1, 1, 1)); o.frustumCulled = false; o.count = 0; o.renderOrder = wood ? -4 : -3; G.add(o); return o; }); this.im.push({ l, lod, wood }); }
   }
-  cull(cam, dir, dist, near = 42) { for (const k of this.im) { const n = [0, 0]; for (const t of k.l) { const dx = t.x - cam.x, dz = t.z - cam.z, d = Math.hypot(dx, dz), f = dx * dir.x + dz * dir.z; if (d > dist + 20) continue; if (d > 24 && (f < -8 || (d > 40 && f / d < .4))) continue; const q = d > near ? 1 : 0, m = k.lod[q]; m.setMatrixAt(n[q], t.m4); m.setColorAt(n[q]++, COL.setRGB(...(k.wood ? BARK[t.kind] : t.c))); } k.lod.forEach((m, q) => { m.count = n[q]; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }); } }
+  cull(cam, dist, near = 42) { for (const k of this.im) { const n = [0, 0, 0]; for (const t of k.l) { const dx = t.x - cam.x, dz = t.z - cam.z, d = Math.hypot(dx, dz); if (d > dist + 20 || !sees(dx, dz, 5 * t.s)) continue; const q = k.wood && d > 80 ? 2 : d > near ? 1 : 0, m = k.lod[q]; m.setMatrixAt(n[q], t.m4); m.setColorAt(n[q]++, COL.setRGB(...(k.wood ? BARK[t.kind] : t.c))); } k.lod.forEach((m, q) => { m.count = n[q]; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }); } }
 }
 const COL = new THREE.Color();
 

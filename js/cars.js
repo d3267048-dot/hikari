@@ -1,9 +1,9 @@
-// Cars: three toy-like models drawn as instances. Traffic is a pure function of world time, so both players see the same cars.
+// Cars: toy-like models drawn as instances. Traffic is a pure function of world time, so both players see the same cars.
 import * as THREE from 'three';
-import { rng, clamp, hex, mul, TAU, lerp, damp, dampAng, dist2 } from './util.js';
+import { rng, clamp, hex, mul, TAU, lerp, damp, dampAng, dist2, sees, weld } from './util.js';
 import { carMaterial, U } from './gfx.js';
 import { Body, w1 } from './chars.js';
-import { painted } from './props.js';
+import { painted, solidCar } from './props.js';
 import { collide, parked, P, HALF } from './world.js';
 
 const PAINT = 1, LIGHT = 2, GLASS = 3;
@@ -20,23 +20,23 @@ function model(kind) {
   part(LIGHT, () => { for (const s of [-1, 1]) { b.box(s * hw * .72, .66, zF - .02, .32, .15, .16, hex(0xfff2cc), w, .3); b.box(s * hw * .74, .74, zR + .02, .28, .16, .12, hex(0xff2a20), w, .3); } if (kind === 'taxi') { b.box(0, 1.6, -.35, .5, .17, .2, hex(0xffd860), w, .3); } });
   const g = b.geometry(); g.setAttribute('aP', new THREE.Float32BufferAttribute(aP, 1)); return g;
 }
-const COLS = [0xe8e4dc, 0xc83a34, 0x3a6ab0, 0x2c2c34, 0x8ab0a8, 0xe0b048, 0x7a7e88, 0x4a7a58, 0xd8885c].map(h => new THREE.Color(...hex(h))); const TAXI = new THREE.Color(...hex(0xf0b820)), V = 9, KINDS = ['sedan', 'kei', 'taxi', 'coupe'];
+const COLS = [0xe8e4dc, 0xc83a34, 0x3a6ab0, 0x2c2c34, 0x8ab0a8, 0xe0b048, 0x7a7e88, 0x4a7a58, 0xd8885c].map(h => new THREE.Color(...hex(h))); const TAXI = new THREE.Color(...hex(0xf0b820)), V = 9, KINDS = ['sedan', 'kei', 'taxi', 'coupe', 'super', 'superF'], SUPER = 4, HOT = [1, 5, 2, 8, 0, 3]; // super: Demid's own model, superF: its light copy for the distance
 export class Cars {
   constructor(scene) {
-    const R = rng(31), a = carMaterial(false), b = carMaterial(true); this.im = KINDS.map(k => { const g = k === 'coupe' ? painted('p/coupe') : model(k), m = new THREE.InstancedMesh(g, a, 70), o = new THREE.InstancedMesh(g, b, 70); m.setColorAt(0, COLS[0]); o.instanceMatrix = m.instanceMatrix; m.frustumCulled = o.frustumCulled = false; m.layers.enable(1); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m, o); return { m, o, n: 0 }; });
-    this.list = parked.map((p, i) => ({ id: i, x: p.x, z: p.z, r: p.r, v: 0, kind: (q => q < .38 ? 3 : q < .7 ? 0 : 1)(R()), c: R.int(0, COLS.length - 1), drv: null, hp: 100, tilt: 0, hx: p.x, hz: p.z, hr: p.r }));
-    this.slots = []; for (const vert of [1, 0]) for (let line = 0; line < 10; line++) { if ((vert && line === 6) || (!vert && line === 6)) continue; for (const d of [-1, 1]) for (let k = 0; k < 10; k++) if (R() < .4) this.slots.push({ vert, a: (line - 4.5) * P, d, k, kind: R() < .3 ? 2 : R() < .3 ? 3 : R() < .6 ? 0 : 1, c: R.int(0, COLS.length - 1), x: 0, z: 0, r: 0 }); }
-    this.M = new THREE.Matrix4(); this.E = new THREE.Euler(0, 0, 0, 'YXZ'); this.Q = new THREE.Quaternion(); this.one = new THREE.Vector3(1, 1, 1); this.p = new THREE.Vector3(); this.near = [];
+    const R = rng(31), a = carMaterial(false), b = carMaterial(true); this.im = KINDS.map(k => { const g = k.startsWith('super') ? solidCar('c/' + k) : weld(k === 'coupe' ? painted('p/coupe') : model(k), ['position', 'normal', 'color', 'aP'], THREE.BufferGeometry, THREE.BufferAttribute), m = new THREE.InstancedMesh(g, a, 70), o = new THREE.InstancedMesh(g, b, 70); m.setColorAt(0, COLS[0]); o.instanceMatrix = m.instanceMatrix; m.frustumCulled = o.frustumCulled = false; o.layers.enable(3) /* the near ones cast shadows */; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m, o); return { m, o, n: 0 }; });
+    this.list = parked.map((p, i) => ({ id: i, x: p.x, z: p.z, r: p.r, v: 0, kind: (q => q < .16 ? SUPER : q < .42 ? 3 : q < .72 ? 0 : 1)(R()), c: R.int(0, COLS.length - 1), drv: null, hp: 100, tilt: 0, hx: p.x, hz: p.z, hr: p.r }));
+    this.slots = []; for (const vert of [1, 0]) for (let line = 0; line < 10; line++) { if ((vert && line === 6) || (!vert && line === 6)) continue; for (const d of [-1, 1]) for (let k = 0; k < 10; k++) if (R() < .4) this.slots.push({ vert, a: (line - 4.5) * P, d, k, kind: R() < .3 ? 2 : R() < .2 ? SUPER : R() < .3 ? 3 : R() < .6 ? 0 : 1, c: R.int(0, COLS.length - 1), x: 0, z: 0, r: 0 }); }
+    for (const o of [...this.list, ...this.slots]) if (o.kind === SUPER) o.c = HOT[o.c % HOT.length]; this.M = new THREE.Matrix4(); this.E = new THREE.Euler(0, 0, 0, 'YXZ'); this.Q = new THREE.Quaternion(); this.one = new THREE.Vector3(1, 1, 1); this.p = new THREE.Vector3(); this.near = [];
   }
   traffic(t) { for (const s of this.slots) { let q = (V * t * s.d + s.k * 80 + (s.vert ? 0 : 40)) % 800; if (q < 0) q += 800; q -= 400; const off = 2.8 * s.d; if (s.vert) { s.x = s.a + off; s.z = q; s.r = s.d > 0 ? 0 : Math.PI; } else { s.x = q; s.z = s.a - off; s.r = s.d > 0 ? Math.PI / 2 : -Math.PI / 2; } s.on = Math.abs(q) < HALF + 4; } }
   drive(c, dt, thr, st, brake) { // arcade handling
-    const max = c.kind === 1 ? 19 : c.kind === 3 ? 32 : 25; if (thr > 0) c.v += (c.v < 0 ? 22 : 9.5 * (1 - c.v / max)) * thr * dt; else if (thr < 0) c.v += (c.v > 0 ? 24 : 7 * (1 + c.v / 8)) * thr * dt; c.v *= Math.exp(-(brake ? 2.6 : .28) * dt); if (!thr && Math.abs(c.v) < .3) c.v = 0;
+    const max = c.kind === 1 ? 19 : c.kind === SUPER ? 38 : c.kind === 3 ? 32 : 25; if (thr > 0) c.v += (c.v < 0 ? 22 : (c.kind === SUPER ? 13 : 9.5) * (1 - c.v / max)) * thr * dt; else if (thr < 0) c.v += (c.v > 0 ? 24 : 7 * (1 + c.v / 8)) * thr * dt; c.v *= Math.exp(-(brake ? 2.6 : .28) * dt); if (!thr && Math.abs(c.v) < .3) c.v = 0;
     c.st = damp(c.st || 0, st, 7, dt); const g = clamp(Math.abs(c.v) / 6) * Math.sign(c.v) * lerp(2.1, 1.15, clamp(Math.abs(c.v) / 24)) * (brake ? 1.45 : 1); c.r += c.st * g * dt; const ox = c.x, oz = c.z; c.x += Math.sin(c.r) * c.v * dt; c.z += Math.cos(c.r) * c.v * dt; let bump = 0;
     for (const o of [1.25, -1.2]) { const p = { x: c.x + Math.sin(c.r) * o, z: c.z + Math.cos(c.r) * o }, a = p.x, b = p.z; if (collide(p, .95, .2)) { const dx = p.x - a, dz = p.z - b, l = Math.hypot(dx, dz); if (l > 1e-4) { c.x += dx; c.z += dz; const into = -(dx * Math.sin(c.r) + dz * Math.cos(c.r)) / l * Math.sign(c.v); if (into > .2) { bump = Math.max(bump, Math.abs(c.v) * into); c.v *= 1 - into * .85; } } } }
     for (const q of this.list) if (q !== c && !q.drv && dist2(q.x, q.z, c.x, c.z) < 2.7) { const dx = q.x - c.x, dz = q.z - c.z, l = Math.hypot(dx, dz) || 1; const k = 2.7 - l; q.x += dx / l * k; q.z += dz / l * k; bump = Math.max(bump, Math.abs(c.v) * .5); c.v *= .9; q.moved = 1; } c.tilt = damp(c.tilt, c.st * clamp(c.v / 20) * .06, 6, dt); return bump;
   }
   render(cam, dist, glow, night) {
-    for (const i of this.im) i.n = 0; this.near.length = 0; const put = (o, tr) => { const d = dist2(o.x, o.z, cam.x, cam.z); if (d > Math.min(dist, 170)) return; const g = this.im[o.kind === 3 && d > 60 ? 0 : o.kind]; if (g.n >= 70) return; this.E.set(0, o.r, o.tilt || 0); this.Q.setFromEuler(this.E); this.M.compose(this.p.set(o.x, 0, o.z), this.Q, this.one); g.m.setMatrixAt(g.n, this.M); g.m.setColorAt(g.n, o.kind === 2 ? TAXI : COLS[o.c]); g.n++; if (d < 60) this.near.push(o);
+    for (const i of this.im) i.n = 0; this.near.length = 0; const put = (o, tr) => { const d = dist2(o.x, o.z, cam.x, cam.z); if (d > Math.min(dist, 170) || (d > 22 && !sees(o.x - cam.x, o.z - cam.z, 7))) return; const g = this.im[o.kind === SUPER && d > 26 ? 5 : o.kind === 3 && d > 60 ? 0 : o.kind]; if (g.n >= 70) return; this.E.set(0, o.r, o.tilt || 0); this.Q.setFromEuler(this.E); this.M.compose(this.p.set(o.x, 0, o.z), this.Q, this.one); g.m.setMatrixAt(g.n, this.M); g.m.setColorAt(g.n, o.kind === 2 ? TAXI : COLS[o.c]); g.n++; if (d < 60) this.near.push(o);
       if (night > .1 && (tr || o.drv) && d < 150) { const s = Math.sin(o.r), c = Math.cos(o.r), f = o.kind === 1 ? 1.7 : 2.2; for (const e of [-.55, .55]) { const x = o.x + s * f + c * e, z = o.z + c * f - s * e; glow.add(x, .68, z, 1, .93, .75, 1.1, 0); glow.add(x, .05, z, 1, .9, .7, .35, 2, .68); const rx = o.x - s * f + c * e, rz = o.z - c * f - s * e; glow.add(rx, .74, rz, 1, .1, .06, .65, 0); glow.add(rx, .05, rz, 1, .1, .06, .3, 2, .74); } glow.add(o.x + s * (f + 4.5), .06, o.z + c * (f + 4.5), 1, .9, .65, 4.4, 1); } glow.add(o.x, .04, o.z, .34, 0, 0, 2.3, 5); };
     const near = o => dist2(o.x, o.z, cam.x, cam.z) < 45; for (const f of [1, 0]) { for (const c of this.list) if (+near(c) === f) put(c, 0); for (const s of this.slots) if (s.on && +near(s) === f) put(s, 1); if (f) for (const i of this.im) i.o.count = i.n; } for (const i of this.im) { i.m.count = i.n; i.m.instanceMatrix.needsUpdate = true; if (i.m.instanceColor) i.m.instanceColor.needsUpdate = true; }
   }

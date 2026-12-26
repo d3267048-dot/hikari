@@ -1,6 +1,6 @@
 // Anime characters built in code: lofted body, painted face, real hair strands, 14-bone skeleton, procedural animation.
 import * as THREE from 'three';
-import { rng, clamp, hex, mul, TAU, lerp, damp, smooth, loadPack } from './util.js';
+import { rng, clamp, hex, mul, TAU, lerp, damp, smooth, loadPack, coarse } from './util.js';
 import { painted } from './props.js';
 import { charMaterial, charOutline, carMaterial, V3 } from './gfx.js';
 
@@ -189,7 +189,7 @@ export class Actor {
     const o = CAST[kind], k = cache[kind] ??= { g: buildBody(o), t: faceTexture(o) }; this.kind = kind; this.o = o; this.g = new THREE.Group(); this.scale = o.scale || 1; this.g.scale.set(this.scale * (o.wide || 1), this.scale, this.scale * (o.wide || 1));
     this.u = { uFace: { value: k.t }, uFr: { value: 0 }, uFlash: { value: 0 }, uGhost: { value: o.ghost ? 1 : o.zomb ? .3 : 0 }, uDis: { value: 0 }, uLamp: { value: V3() }, uLampD: { value: V3(0, 1, 0) }, uArt: { value: 0 }, uFc: { value: V3(0, 0, 0) } };
     const rg = this.rig = rigs[kind], RJ = rg ? REST.map((r, i) => [...rg.J[i], r[3]]) : REST; this.y0 = RJ[0][1]; if (rg) { this.u.uBody = { value: rg.c }; this.u.uArt.value = 1; if (rg.fc) this.u.uFc.value.set(...rg.fc); } this.b = RJ.map(([x, y, z, p], i) => { const b = new THREE.Bone(); const q = p < 0 ? [0, 0, 0] : RJ[p]; b.position.set(x - q[0], y - q[1], z - q[2]); return b; }); if (o.arm && !rg) for (const i of [4, 6]) b_len(this.b[i], o.arm); REST.forEach(([, , , p], i) => { if (p >= 0) this.b[p].add(this.b[i]); }); this.g.add(this.b[0]);
-    const m = new THREE.SkinnedMesh(k.g, charMaterial(this.u)), l = new THREE.SkinnedMesh(k.g.lite || k.g, charOutline(this.u)); this.full = k.g; this.lite = k.g.lite; this.g.add(m, l); this.g.updateMatrixWorld(true); const sk = new THREE.Skeleton(this.b); if (rg?.U) sk.boneInverses.forEach((q, i) => q.multiply(rg.U[i])); /* the sculpt is posed mid-step; U stands it upright */ m.bind(sk); l.bind(sk, m.bindMatrix); m.boundingSphere = l.boundingSphere = new THREE.Sphere(V3(0, 1, 0), 2.2); if (!o.ghost) (this.lite ? l : m).layers.enable(1); this.m = m; this.l = l; m.renderOrder = -9; l.renderOrder = -8.5;
+    const m = new THREE.SkinnedMesh(k.g, charMaterial(this.u)), l = new THREE.SkinnedMesh(k.g.lite || k.g, charOutline(this.u)); this.full = k.g; this.lite = k.g.lite; this.g.add(m, l); this.g.updateMatrixWorld(true); const sk = new THREE.Skeleton(this.b); if (rg?.U) sk.boneInverses.forEach((q, i) => q.multiply(rg.U[i])); /* the sculpt is posed mid-step; U stands it upright */ m.bind(sk); l.bind(sk, m.bindMatrix); m.boundingSphere = l.boundingSphere = new THREE.Sphere(V3(0, 1, 0), 2.2); if (this.lite) this.tiny = k.g.tiny ??= coarse(k.g.lite, .09, THREE.BufferGeometry); if (!o.ghost) { const s = new THREE.SkinnedMesh(this.tiny || k.g, m.material); s.bind(sk, m.bindMatrix); s.boundingSphere = m.boundingSphere; s.layers.set(3); this.g.add(s); } this.m = m; this.l = l; m.renderOrder = -9; l.renderOrder = -8.5;
     this.r = new Float32Array(42); this.t = new Float32Array(42); this.ph = Math.random() * 6; this.hy = 0; this.hyT = 0; this.tm = Math.random() * 9; this.lean = 0; this.lampT = 0;
   }
   hold(kind) { if (this.wk === kind) return; if (this.wo) this.b[13].remove(this.wo); this.wk = kind; if (kind) this.b[13].add(this.wo = weapon(kind)); else this.wo = null; }
@@ -227,7 +227,7 @@ export class Actor {
     this.u.uFlash.value = Math.max(0, this.u.uFlash.value - dt * 7);
   }
   // far figures use the light mesh
-  detail(d) { if (!this.lite) return; const g = d > 16 ? this.lite : this.full; if (this.m.geometry !== g) this.m.geometry = g; this.l.visible = d < 45; }
+  detail(d) { if (!this.lite) return; const g = d > 32 ? this.tiny : d > 14 ? this.lite : this.full; if (this.m.geometry !== g) this.m.geometry = g; this.l.visible = d < 32; }
   lamp(near, night) { const u = this.u, L = u.uLamp.value; const s = near ? near.s * night * 1.05 : 0; L.lerp(near ? V3(near.c[0] * s, near.c[1] * s, near.c[2] * s) : V3(), .2); if (near) u.uLampD.value.lerp(V3(...near.d.slice(0, 3)), .2).normalize(); }
   dispose() { this.m.material.dispose(); this.l.material.dispose(); this.m.skeleton.dispose(); }
 }
