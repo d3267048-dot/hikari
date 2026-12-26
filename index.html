@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Хикари: город теней</title>
+<meta name="claude:search" content="Аниме-игра на выживание в браузере: большой открытый японский город, смена дня и ночи, неон, машины и тени по ночам. Демид и Давид зажигают пять маяков, собирают припасы, сражаются и проходят сюжет вдвоём по коду комнаты или с напарником. Рисованная 3D-графика в духе комикса, управление с клавиатуры и с телефона.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#120d1c">
+<link rel="stylesheet" href="css/game.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="Игровой мир"></canvas>
+<div id="speed"></div><div id="hurt"></div><div id="pops"></div>
+
+<div id="hud" hidden>
+  <div id="stat"><img id="face" alt=""><div class="bars"><b id="pname"></b><div class="bar hp"><i></i></div><div class="row"><div class="bar food"><i></i></div><div class="bar water"><i></i></div></div><div class="bar st"><i></i></div></div></div>
+  <div id="mate"><b></b><div class="bar hp"><i></i></div></div>
+  <div id="clock"><span id="day"></span><strong id="time"></strong></div>
+  <div id="mapw"><canvas id="mini" width="176" height="176"></canvas><span id="place"></span></div>
+  <div id="quest"><b></b><span></span><em></em></div>
+  <div id="bossbar" hidden><b></b><div class="bar"><i></i></div></div>
+  <div id="mark" hidden><i></i><span></span></div>
+  <div id="hint"></div><div id="prompt" hidden></div><div id="hold" hidden><i></i></div>
+  <div id="tools"></div>
+  <div id="toast" aria-live="polite"></div>
+  <div id="talk" hidden><img alt=""><div><b></b><p></p></div></div>
+  <div id="touch" hidden>
+    <div id="stick"><i></i></div>
+    <button id="tA" class="big">Удар</button><button id="tR">Кувырок</button><button id="tJ">Прыжок</button><button id="tE" hidden>Взять</button><button id="tQ">Бомба</button><button id="tL">Фонарь</button><button id="tI" class="sm">Рюкзак</button><button id="tM" class="sm">Меню</button>
+  </div>
+</div>
+
+<div id="chapter" hidden><span></span></div>
+<div id="down" hidden><h2>Ты без сознания</h2><p></p></div>
+
+<section id="bag" class="sheet" hidden aria-label="Рюкзак"><header><h2>Рюкзак</h2><button data-close>Закрыть</button></header><div class="cols"><div id="items"></div><div><h3>Создать</h3><div id="crafts"></div></div></div><canvas id="big" width="640" height="640"></canvas></section>
+
+<section id="menu" class="on">
+  <div id="title"><h1>Хикари</h1><p>Город теней</p></div>
+  <div id="load"><i></i><span>Рисую город…</span></div>
+  <div id="main" hidden>
+    <div id="who" role="radiogroup" aria-label="Герой"><button data-h="demid" class="on"><img alt=""><span>Демид</span></button><button data-h="david"><img alt=""><span>Давид</span></button></div>
+    <button id="bCont" class="go" hidden>Продолжить</button>
+    <button id="bSolo" class="go">Играть</button>
+    <button id="bHost">Создать комнату для друга</button>
+    <form id="fJoin"><input id="code" inputmode="numeric" maxlength="4" placeholder="Код" aria-label="Код комнаты" autocomplete="off"><button>Войти по коду</button></form>
+    <p id="msg" aria-live="polite"></p>
+    <div class="set"><button id="bHelp">Управление</button><button id="bGfx"></button><button id="bSnd"></button></div>
+  </div>
+  <div id="help" class="sheet" hidden><header><h2>Управление</h2><button data-close>Закрыть</button></header><table><tr><th>Действие</th><th>ПК</th><th>Телефон</th></tr><tr><td>Идти</td><td>W A S D</td><td>Левый круг</td></tr><tr><td>Смотреть</td><td>Мышь</td><td>Палец по экрану</td></tr><tr><td>Бег</td><td>Shift</td><td>Круг до упора</td></tr><tr><td>Удар</td><td>Левая кнопка</td><td>Удар</td></tr><tr><td>Кувырок</td><td>C или правая кнопка</td><td>Кувырок</td></tr><tr><td>Прыжок</td><td>Пробел</td><td>Прыжок</td></tr><tr><td>Взять, говорить, сесть в машину</td><td>E</td><td>Кнопка появится</td></tr><tr><td>Световая бомба</td><td>Q</td><td>Бомба</td></tr><tr><td>Поставить фонарь</td><td>F</td><td>Фонарь</td></tr><tr><td>Рюкзак, создание, карта</td><td>Tab</td><td>Рюкзак</td></tr><tr><td>Меню</td><td>Esc</td><td>Меню</td></tr></table></div>
+</section>
+<section id="pause" class="sheet" hidden><header><h2>Пауза</h2><button data-close>Играть дальше</button></header><p id="room"></p><div class="set col"><button id="pRoom">Позвать друга</button><button id="pGfx"></button><button id="pSnd"></button><button id="pExit">Выйти в главное меню</button></div></section>
+<script src="vendor/peerjs.min.js"></script>
+<script type="module" src="js/game.js"></script>
+</body>
+</html>
