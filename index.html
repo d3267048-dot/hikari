@@ -28,14 +28,16 @@
   <div id="talk" hidden><img alt=""><div><b></b><p></p></div></div>
   <div id="touch" hidden>
     <div id="stick"><i></i></div>
-    <button id="tA" class="big">Удар</button><button id="tR">Кувырок</button><button id="tJ">Прыжок</button><button id="tE" hidden>Взять</button><button id="tQ">Бомба</button><button id="tL">Фонарь</button><button id="tI" class="sm">Рюкзак</button><button id="tM" class="sm">Меню</button>
+    <button id="tA" class="big">Удар</button><button id="tR">Кувырок</button><button id="tJ">Прыжок</button><button id="tE" hidden>Взять</button><button id="tQ">Бомба</button><button id="tL">Фонарь</button><button id="tI" class="sm">Рюкзак</button><button id="tK" class="sm">Карта</button><button id="tM" class="sm">Меню</button>
   </div>
 </div>
 
 <div id="chapter" hidden><span></span></div>
 <div id="down" hidden><h2>Ты без сознания</h2><p></p></div>
 
-<section id="bag" class="sheet" hidden aria-label="Рюкзак"><header><h2>Рюкзак</h2><button data-close>Закрыть</button></header><div class="cols"><div id="items"></div><div><h3>Создать</h3><div id="crafts"></div></div><div class="wide"><h3>Оружие</h3><div id="arms"></div></div><div class="wide"><h3>Улучшения. Монет: <span id="purse">0</span></h3><div id="shop"></div></div></div><canvas id="big" width="640" height="640"></canvas></section>
+<section id="bag" class="sheet" hidden aria-label="Рюкзак"><header><h2>Рюкзак</h2><button data-close>Закрыть</button></header><div class="cols"><div id="items"></div><div><h3>Создать</h3><div id="crafts"></div></div><div class="wide"><h3>Оружие</h3><div id="arms"></div></div><div class="wide"><h3>Улучшения. Монет: <span id="purse">0</span></h3><div id="shop"></div></div></div></section>
+<section id="store" class="sheet" hidden aria-label="Магазин"><header><h2></h2><span class="kind"></span><span class="till">Монет: <b id="till">0</b></span><button data-close>Уйти</button></header><div id="goods"></div></section>
+<section id="map" hidden aria-label="Карта"><canvas aria-label="Карта мира"></canvas><div class="mtop"><h2>Карта</h2><p>Нажми на карту, чтобы поставить отметку. Нажми на отметку, чтобы убрать</p><button data-close>Закрыть</button></div><div class="mbot"><div class="cols5" role="group" aria-label="Цвет отметки"></div><button data-wipe>Стереть все</button><button data-me>Где я</button><button data-out aria-label="Отдалить">−</button><button data-in aria-label="Приблизить">+</button></div></section>
 
 <div id="splash" aria-hidden="true"></div>
 <section id="menu" class="on">
@@ -50,7 +52,7 @@
     <p id="msg" aria-live="polite"></p>
     <div class="set"><button id="bHelp">Управление</button><button id="bGfx"></button><button id="bSnd"></button></div><label class="sl">Скорость камеры<input class="sens" type="range" min=".4" max="3" step=".1"></label>
   </div>
-  <div id="help" class="sheet" hidden><header><h2>Управление</h2><button data-close>Закрыть</button></header><table><tr><th>Действие</th><th>ПК</th><th>Телефон</th></tr><tr><td>Идти</td><td>W A S D</td><td>Левый круг</td></tr><tr><td>Смотреть</td><td>Мышь, стрелки или два пальца на тачпаде</td><td>Палец по экрану</td></tr><tr><td>Бег</td><td>Shift</td><td>Круг до упора</td></tr><tr><td>Удар</td><td>Левая кнопка</td><td>Удар</td></tr><tr><td>Сменить оружие</td><td>R</td><td>Плитка оружия справа</td></tr><tr><td>Кувырок</td><td>C или правая кнопка</td><td>Кувырок</td></tr><tr><td>Прыжок</td><td>Пробел</td><td>Прыжок</td></tr><tr><td>Взять, говорить, сесть в машину</td><td>E</td><td>Кнопка появится</td></tr><tr><td>Световая бомба</td><td>Q</td><td>Бомба</td></tr><tr><td>Поставить фонарь</td><td>F</td><td>Фонарь</td></tr><tr><td>Рюкзак, создание, карта</td><td>Tab</td><td>Рюкзак</td></tr><tr><td>Меню</td><td>Esc</td><td>Меню</td></tr></table><p class="cred">Модель сундука: blenderjunky, <a href="https://www.blendswap.com/blends/view/73296" target="_blank" rel="noopener">Blend Swap</a>, лицензия CC BY 3.0, упрощена для игры.</p></div>
+  <div id="help" class="sheet" hidden><header><h2>Управление</h2><button data-close>Закрыть</button></header><table><tr><th>Действие</th><th>ПК</th><th>Телефон</th></tr><tr><td>Идти</td><td>W A S D</td><td>Левый круг</td></tr><tr><td>Смотреть</td><td>Мышь, стрелки или два пальца на тачпаде</td><td>Палец по экрану</td></tr><tr><td>Бег</td><td>Shift</td><td>Круг до упора</td></tr><tr><td>Удар</td><td>Левая кнопка</td><td>Удар</td></tr><tr><td>Сменить оружие</td><td>R</td><td>Плитка оружия справа</td></tr><tr><td>Кувырок</td><td>C или правая кнопка</td><td>Кувырок</td></tr><tr><td>Карта и отметки</td><td>M</td><td>Кнопка «Карта»</td></tr><tr><td>Плыть</td><td>W A S D, Shift быстрее, Пробел: вылезти</td><td>Левый круг, Прыжок: вылезти</td></tr><tr><td>Прыжок</td><td>Пробел</td><td>Прыжок</td></tr><tr><td>Взять, говорить, сесть в машину</td><td>E</td><td>Кнопка появится</td></tr><tr><td>Световая бомба</td><td>Q</td><td>Бомба</td></tr><tr><td>Поставить фонарь</td><td>F</td><td>Фонарь</td></tr><tr><td>Рюкзак, создание, карта</td><td>Tab</td><td>Рюкзак</td></tr><tr><td>Меню</td><td>Esc</td><td>Меню</td></tr></table><p class="cred">Модель сундука: blenderjunky, <a href="https://www.blendswap.com/blends/view/73296" target="_blank" rel="noopener">Blend Swap</a>, лицензия CC BY 3.0, упрощена для игры.</p></div>
 </section>
 <output id="fps" hidden></output>
 <div id="dead" hidden><b>Видеокарта перегрузилась</b><p>Прогресс сохранён. Запускаю игру заново с графикой полегче.</p><button>Запустить сейчас</button></div>

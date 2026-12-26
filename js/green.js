@@ -46,8 +46,9 @@ const LOOKS = { pink: [T.bloom, [[1, .76, .86], [1, .83, .90], [1, .90, .94], [1
 const BARK = { pink: [.42, .27, .25], green: [.50, .36, .25], deep: [.42, .32, .25], maple: [.44, .30, .24] };
 export class Grove {
   constructor(tex) {
-    const w = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); w.needsUpdate = true; this.wood = buildingMaterial(w); this.list = []; this.mat = { pink: foliageMaterial(tex, [.88, .55, .72]), leaf: foliageMaterial(tex, [.36, .56, .50]), maple: foliageMaterial(tex, [.74, .38, .34]) }; this.sh = leafShadow(tex); this.im = []; this.woodG = kinds.map(woodGeometry); this.crownG = {};
+    const w = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); w.needsUpdate = true; this.wood = buildingMaterial(w); this.list = []; this.mat = { pink: foliageMaterial(tex, [.88, .55, .72]), leaf: foliageMaterial(tex, [.36, .56, .50]), maple: foliageMaterial(tex, [.74, .38, .34]) }; this.sh = leafShadow(tex); this.im = []; this.woodG = kinds.map(woodGeometry); this.crownG = {}; this.tex = tex;
   }
+  crown(m, kind) { return crownGeometry(kinds[m], LOOKS[kind][0], 7 + m); }
   add(R, x, y, z, s, kind) { const m = kind === 'pink' ? R.pick([0, 1, 4, 0, 1]) : kind === 'maple' ? R.pick([1, 4]) : R.pick([3, 0, 3, 4]); const [, cs] = LOOKS[kind]; this.list.push({ x, y, z, s, m, kind, r: R() * TAU, c: R.pick(cs) }); }
   build(G) {
     const by = {}; for (const t of this.list) { t.m4 = new THREE.Matrix4().makeRotationY(t.r).scale(V3(t.s, t.s * (.94 + (t.r % .12)), t.s)).setPosition(t.x, t.y, t.z); (by['w' + t.m] ??= []).push(t); (by[t.kind + t.m] ??= []).push(t); }

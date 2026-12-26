@@ -9,10 +9,10 @@ const S = 512;
 export const U = {
   uTime: { value: 0 }, uSun: { value: V3(0, 1, 0) }, uSunCol: { value: V3(1, 1, 1) }, uSky: { value: V3() }, uGnd: { value: V3() },
   uFog: { value: V3() }, uGlow: { value: V3() }, uFogD: { value: .005 }, uNight: { value: 0 }, uTop: { value: V3() }, uHor: { value: V3() },
-  uShMap: { value: null }, uShMat: { value: new THREE.Matrix4() }, uShOn: { value: 0 }, uTex: { value: null }, uNoise: { value: null }, uCloud: { value: null }, uCl: { value: 0 }, uWet: { value: 1 }, uShS: { value: 1024 }, uMe: { value: V3(0, -99, 0) },
+  uShMap: { value: null }, uShMat: { value: new THREE.Matrix4() }, uShOn: { value: 0 }, uTex: { value: null }, uNoise: { value: null }, uCloud: { value: null }, uCl: { value: 0 }, uWet: { value: 1 }, uHt: { value: null }, uMk: { value: null }, uShS: { value: 1024 }, uMe: { value: V3(0, -99, 0) },
 };
 
-const COMMON = /* glsl */`
+export const COMMON = /* glsl */`
 uniform vec3 uSun,uSunCol,uSky,uGnd,uFog,uGlow; uniform float uTime,uFogD,uNight,uShOn,uWet,uShS; uniform sampler2D uShMap,uNoise; uniform mat4 uShMat;
 float h12(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float shadow(vec3 w,vec3 n){ if(uShOn<.01)return 1.;
@@ -25,7 +25,7 @@ vec3 fog(vec3 c,vec3 w){ vec3 d=w-cameraPosition; float l=length(d); d/=l; float
 vec3 cityTint(vec3 w){ vec3 a=vec3(1.,.55,.25),b=vec3(1.,.25,.55),c=vec3(.25,.65,1.); float x=sin(w.x*.031+w.z*.017)*.5+.5,y=sin(w.z*.037-w.x*.011+2.)*.5+.5; return mix(mix(a,b,x*.7),c,y*.55);}
 `;
 
-const std = (o) => new THREE.ShaderMaterial(o);
+export const std = (o) => new THREE.ShaderMaterial(o);
 
 export function worldMaterial() {
   return std({
@@ -103,7 +103,7 @@ export function lineMaterial() {
     fragmentShader: COMMON + `varying vec3 vW; void main(){ float l=distance(vW,cameraPosition); float a=(1.-smoothstep(50.,150.,l))*mix(.62,.5,uNight); if(a<.02)discard; gl_FragColor=vec4(fog(vec3(.21,.12,.13),vW),a); }`,
   });
 }
-const SWAY = `vec3 sway(vec3 p,float h){ float g=sin(uTime*.9-p.x*.10-p.z*.07)*.5+.5; g=g*g; float a=sin(uTime*1.7+p.x*.6+p.z*.5)*.05+sin(uTime*4.1+p.x*2.3+p.y*1.7)*.018*(1.+g*2.)+g*.13; p.x+=a*h; p.z+=a*h*.55; return p; }`;
+export const SWAY = `vec3 sway(vec3 p,float h){ float g=sin(uTime*.9-p.x*.10-p.z*.07)*.5+.5; g=g*g; float a=sin(uTime*1.7+p.x*.6+p.z*.5)*.05+sin(uTime*4.1+p.x*2.3+p.y*1.7)*.018*(1.+g*2.)+g*.13; p.x+=a*h; p.z+=a*h*.55; return p; }`;
 // cards of leaves, blossom, grass; dk = colour of the shaded inside of a crown
 export function foliageMaterial(tex, dk) {
   return std({
@@ -299,7 +299,7 @@ const K = [ // hour, top, horizon, sun, ambientSky, ambientGround, fog, sunGlow,
   [19.8, 0x101840, 0x5a3560, 0x2a2c50, 0x42487a, 0x3a304c, 0x3a2a4a, 0x7a4a70, 1],
   [24, 0x080c24, 0x33264a, 0x1a2242, 0x343b64, 0x2c263e, 0x261f38, 0x5a4a80, 1]];
 const KN = ['uTop', 'uHor', 'uSunCol', 'uSky', 'uGnd', 'uFog', 'uGlow'];
-export let quality = { shadows: true, dist: 260, lines: true, name: 'med' };
+export let quality = { open: 0, shadows: true, dist: 260, lines: true, name: 'med' };
 export function setTime(h) {
   let i = 0; while (i < K.length - 2 && K[i + 1][0] <= h) i++;
   const a = K[i], b = K[i + 1], t = (h - a[0]) / (b[0] - a[0]);
@@ -309,7 +309,7 @@ export function setTime(h) {
   const day = clamp((h - 5.4) / 13.8); let ang = lerp(.14, Math.PI - .14, day); const el = Math.sin(ang) * .82;
   if (h > 5.4 && h < 19.2) U.uSun.value.set(Math.cos(ang), Math.max(el, .12), -.55).normalize(); else U.uSun.value.set(-.45, .62, -.6).normalize();
   U.uShOn.value = quality.shadows ? smooth(5.7, 6.5, h) * (1 - smooth(18, 18.9, h)) : 0;
-  U.uFogD.value = lerp(1.25, 1.6, U.uNight.value) / quality.dist;
+  U.uFogD.value = lerp(1.25, 1.6, U.uNight.value) / quality.dist * lerp(1, .5, quality.open) * (quality.high || 1); // clear air out in the country
 }
 
 // ---------- painted textures ----------

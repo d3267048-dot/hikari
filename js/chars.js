@@ -209,6 +209,9 @@ export class Actor {
     if (s.talk) { S(3, -.5 + Math.sin(tm * 2.6) * .18, 0, .25); S(4, -1.1 + Math.sin(tm * 3.1) * .25); S(2, Math.sin(tm * 3) * .07, Math.sin(tm * 1.3) * .1); }
     if (s.air) { S(7, -.75); S(8, 1.15); S(10, .22); S(11, .75); S(3, -.5, 0, .75); S(4, -.6); S(5, .25, 0, -.8); S(6, -.6); S(1, .12); k = 16; }
     if (s.sit) { S(0, -.12); S(1, .1); S(7, -1.35, .12); S(8, 1.25); S(10, -1.35, -.12); S(11, 1.25); S(3, -1.15, 0, .02); S(4, -.45); S(5, -1.15, 0, -.02); S(6, -.45); hy = -.42; }
+    if (this.wo) this.wo.visible = !s.swim;
+    if (s.swim) { // lying: a wide breast stroke; upright: treading water
+      const q = tm * (s.swim > 1 ? 6.4 : 4.4), w = Math.sin(q), f = clamp(v / 1.6), u = w * .5 + .5; k = 12; S(0, lerp(.12, 1.28, f), 0, Math.sin(q * .5) * .06); S(1, lerp(.05, -.18, f)); S(2, lerp(-.1, -.85, f)); for (const [a, e] of [[3, 1], [5, -1]]) { S(a, lerp(-.75 + w * .25, lerp(-2.95, -1.5, u), f), 0, e * lerp(.85 + w * .35, lerp(.15, 1.35, u), f)); S(a + 1, lerp(-.55, -.15 - Math.max(0, Math.cos(q)) * .9, f)); } for (const [a, e] of [[7, 1], [10, -1]]) { const p = Math.sin(q + e * lerp(1.57, .25, f)); S(a, lerp(-.5 + p * .5, -.15 - Math.max(0, -p) * .8, f), 0, e * lerp(.1, .12 + Math.max(0, -p) * .4, f)); S(a + 1, lerp(.7 - p * .4, .15 + Math.max(0, -p) * 1.3, f)); S(a + 2, .5); } }
     if (s.ride) { // on a bicycle: legs follow the pedals, hands stay on the bars; every joint is solved, so any body size fits
       k = 45; const R = s.ride, z = this.scale, B = this.b, len = i => Math.hypot(B[i].position.x, B[i].position.y, B[i].position.z), Y = R.rack ? .90 : .99; hy = Y / z - this.y0;
       const bend = (dz, dy, a, b) => { const d = clamp(Math.hypot(dz, dy), .08, (a + b) * .995); return [Math.atan2(dz, -dy), Math.acos(clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1)), Math.PI - Math.acos(clamp((a * a + b * b - d * d) / (2 * a * b), -1, 1))]; };
