@@ -1,6 +1,6 @@
 // Anime characters built in code: lofted body, painted face, real hair strands, 14-bone skeleton, procedural animation.
 import * as THREE from 'three';
-import { rng, clamp, hex, mul, TAU, lerp, damp, smooth } from './util.js';
+import { rng, clamp, hex, mul, TAU, lerp, damp, smooth, loadPack } from './util.js';
 import { charMaterial, charOutline, carMaterial, V3 } from './gfx.js';
 
 export const B = { hips: 0, chest: 1, head: 2, aL: 3, fL: 4, aR: 5, fR: 6, tL: 7, sL: 8, oL: 9, tR: 10, sR: 11, oR: 12, w: 13 };
@@ -139,7 +139,7 @@ const cache = {}, rigs = {}, DOWN = V3(0, -1, 0);
 // Heroes come out of Blender (tools in the .blend files); head, face and hands are added here so the face can blink and shout.
 export async function loadHeroes(base = 'models/') {
   await Promise.all(['demid', 'david'].map(async n => {
-    const [j, buf, c, h, a] = await Promise.all([fetch(base + n + '.json').then(r => r.json()), fetch(base + n + '.bin').then(r => r.arrayBuffer()), ...['', '_h', '_ha'].map(e => new THREE.TextureLoader().loadAsync(base + n + e + '.webp'))]); for (const t of [c, h, a]) t.anisotropy = 4;
+    const [j, buf, c, h, a] = await Promise.all([fetch(base + n + '.json').then(r => r.json()), loadPack().then(f => f(n)), ...['', '_h', '_ha'].map(e => new THREE.TextureLoader().loadAsync(base + n + e + '.webp'))]); for (const t of [c, h, a]) t.anisotropy = 4;
     const v = j.nv, pos = new Float32Array(buf, 0, v * 3), uv = new Float32Array(buf, v * 12, v * 2); let o = v * 20; const take = (T, k) => { const r = new T(buf, o, v * k); o += v * k; return r; }; const nr = take(Int8Array, 3), cl = take(Uint8Array, 3), fl = take(Uint8Array, 1), si = take(Uint8Array, 4), sw = take(Uint8Array, 4); o += -o & 3; const ix = new Uint32Array(buf, o, j.n);
     const b = new Body(), O = CAST[n], skin = j.skin;
     for (const s of [1, -1]) { const w = V3(...(s > 0 ? j.wrL : j.wrR)), d = V3(...(s > 0 ? j.dirL : j.dirR)), f = w1(s > 0 ? 4 : 6), nn = V3(0, 0, 1).cross(d).multiplyScalar(s), P = (t, zz, u = 0) => [w.x + d.x * t + nn.x * u, w.y + d.y * t + nn.y * u, w.z + zz]; b.tube([P(-.025, 0), P(0, 0), P(.035, 0), P(.075, 0), P(.088, 0)], [.024, .027, .038, .04, .03], skin, f, 10, .46); for (let k = 0; k < 4; k++) { const q = -.029 + k * .0195, L = [.062, .074, .078, .068][k]; b.tube([P(.07, q), P(.085 + L * .5, q * 1.06, -.004), P(.085 + L, q * 1.02, -.013)], [.0115, .0104, .0065], skin, f, 6, .9); } b.tube([P(.02, .03), P(.055, .054, -.006), P(.088, .058, -.012)], [.014, .0125, .007], skin, f, 6, .9); }

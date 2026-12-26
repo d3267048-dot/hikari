@@ -16,3 +16,5 @@ export function rng(seed) {
 }
 export const hex = h => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255];
 export const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+// model geometry travels as base64 in one json file: some hosts refuse raw binary files
+let pack; export const loadPack = () => pack ??= fetch('models/pack.json').then(r => r.json()).then(j => k => { const s = atob(j[k]), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a.buffer; });
