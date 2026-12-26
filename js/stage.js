@@ -1,10 +1,8 @@
 // Staged conversations: heroes turn to each other, the camera cuts between speakers, the rest of the screen steps back.
 import { clamp, lerp, dist2, dampAng } from './util.js';
 
-// what the face says while a line is spoken; a third item in the line wins over the guess
-export function moodOf(w, s, m) { if (m) return m; if (/\?!|!\?|А\?/.test(s)) return 'shock'; if (/нет лица|на свет|серьёзно\?|ГРУЗОВИК|навсегда|стемнело/i.test(s)) return 'shock'; if (/Бей|Держи|закончен|должны|способ|Готов/i.test(s)) return 'firm'; if (/спасибо|домой|запомню|обожаю|быстрые|вкусн|ещё одну|достижение|отпуск|Дома|красиво|поведу/i.test(s)) return w === 'david' ? 'happy' : 'smile'; if (/простить|боится|растаяли|устал|застря/i.test(s)) return 'sad'; if (/!$/.test(s)) return w === 'david' ? 'happy' : 'firm'; if (/…|\?$/.test(s)) return 'doubt'; return w === 'david' ? 'smile' : 'calm'; }
 export class Stage {
-  constructor(X) { this.X = X; this.on = false; this.n = 0; this.t = 0; this.force = null; this.who = null; this.lv = X.vec; this.fz = 2; }
+  constructor(X) { this.X = X; this.on = false; this.n = 0; this.t = 0; this.force = null; this.who = null; }
   // may a scene start here? company: whoever takes part
   can() { const { P, G } = this.X; return G.on && !G.fight && P.car < 0 && !P.bike && !P.swim && !P.climb && !P.air && !P.down && !P.fly; }
   actor(w) { const { P, M, npcs } = this.X; return w === P.kind ? P : M && w === M.kind ? M : npcs[w] || null; }
@@ -17,8 +15,8 @@ export class Stage {
   }
   // a scene with places chosen by hand: cams[0] is the wide view, by[who] the view of a speaker
   fix(cams, by) { this.on = true; this.n = 0; this.npc = null; this.spot = null; this.cams = cams; this.by = by; document.body.classList.add('talking'); }
-  line(w, s = '', m) { for (const f of [this.X.P, this.X.M]) if (f) f.a.mood = f.kind === w ? moodOf(w, s, m) : /!|\?/.test(s) && f.kind === 'david' ? 'doubt' : 'calm'; if (!this.on) return; this.key = w; this.who = this.actor(w) || this.who; this.n++; this.t = 0; this.shot(); }
-  close() { if (this.on && this.cp) this.bk = { t: 0, p: this.cp, q: this.cq }; for (const f of [this.X.P, this.X.M]) if (f) f.a.mood = 'calm'; if (!this.on) return; this.on = false; this.cams = null; this.p = null; this.who = null; document.body.classList.remove('talking'); }
+  line(w) { if (!this.on) return; this.key = w; this.who = this.actor(w) || this.who; this.n++; this.t = 0; this.shot(); }
+  close() { if (!this.on) return; this.on = false; this.cams = null; this.p = null; this.who = null; document.body.classList.remove('talking'); }
   look(f, dt) { if (this.cams) return; const { P } = this.X, o = f === P ? this.who && this.who !== P ? this.who : this.npc || this.X.M : this.who && this.who !== f ? this.who : P; if (o) f.r = dampAng(f.r, Math.atan2(o.x - f.x, o.z - f.z), 9, dt); }
   shot() { // first a wide view, then close views of whoever speaks
     if (this.cams) { const c = this.cams[this.n % 5 === 1 ? 0 : this.by[this.key] ?? 0]; [this.p, this.l, this.f] = c; return; }
@@ -30,7 +28,6 @@ export class Stage {
   }
   camera(cam, dt) { // true: this scene owns the camera
     const F = this.force; if (F) { cam.position.set(...F[0]); cam.lookAt(...F[1]); cam.rotation.order = 'YXZ'; cam.fov = F[2] || 60; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); return true; }
-    if (!this.on && this.bk) { const b = this.bk; b.t += dt / .75; if (b.t >= 1) this.bk = this.cp = null; else { const e = b.t * b.t * (3 - 2 * b.t); cam.position.lerpVectors(b.p, cam.position.clone(), e); cam.quaternion.slerpQuaternions(b.q, cam.quaternion.clone(), e); cam.updateMatrixWorld(); } return false; }
-    if (!this.on || !this.p) return false; this.t += dt; const k = Math.min(.12, this.t * .012); cam.position.set(lerp(this.p[0], this.l[0], k), lerp(this.p[1], this.l[1], k), lerp(this.p[2], this.l[2], k)); cam.lookAt(...this.l); cam.rotation.order = 'YXZ'; if (Math.abs(cam.fov - this.f) > .01) { cam.fov = this.f + (innerWidth < innerHeight ? 16 : 0); cam.updateProjectionMatrix(); } cam.updateMatrixWorld(); this.cp = cam.position.clone(); this.cq = cam.quaternion.clone(); this.fz = cam.position.distanceTo(this.lv.set(...this.l)); return true;
+    if (!this.on || !this.p) return false; this.t += dt; const k = Math.min(.12, this.t * .012); cam.position.set(lerp(this.p[0], this.l[0], k), lerp(this.p[1], this.l[1], k), lerp(this.p[2], this.l[2], k)); cam.lookAt(...this.l); cam.rotation.order = 'YXZ'; if (Math.abs(cam.fov - this.f) > .01) { cam.fov = this.f + (innerWidth < innerHeight ? 16 : 0); cam.updateProjectionMatrix(); } cam.updateMatrixWorld(); return true;
   }
 }
