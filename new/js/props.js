@@ -1,0 +1,38 @@
+// Everything modelled in Blender with the shared palette: street furniture, weapons, the coupe, four houses.
+import * as THREE from 'three';
+import { loadPack, hex, TAU, sees } from './util.js';
+import { buildingMaterial, V3 } from './gfx.js';
+
+let J, get, tex; export const geo = {};
+const read = (key, o) => { // same layout as the baked buildings
+  const b = get(key), v = o.nv, g = new THREE.BufferGeometry(), A = (n, a, k, m) => g.setAttribute(n, new THREE.BufferAttribute(a, k, m)); A('position', new Float32Array(b, 0, v * 3), 3); const uv = new Float32Array(b, v * 12, v * 2).slice(); for (let i = 0; i < uv.length; i += 2) uv[i] *= .5; /* palette is 128 wide */ A('uv', uv, 2); A('normal', new Int8Array(b, v * 20, v * 3), 3, true); A('aK', new Uint8Array(b, v * 23, v), 1); A('aI', new Uint8Array(b, v * 24, v), 1); A('aM', new Uint8Array(b, v * 25, v), 1); const o1 = v * 26 + (-(v * 26) & 3); A('aS', new Float32Array(b, o1, v * 2), 2); g.setIndex(new THREE.BufferAttribute(new Uint32Array(b, o1 + v * 8, o.n), 1)); return g;
+};
+export function farCopy(g, min) { const a = g.attributes.position.array, ix = g.index.array, far = []; for (let i = 0; i < ix.length; i += 3) { const [p, q, r] = [ix[i] * 3, ix[i + 1] * 3, ix[i + 2] * 3], ux = a[q] - a[p], uy = a[q + 1] - a[p + 1], uz = a[q + 2] - a[p + 2], vx = a[r] - a[p], vy = a[r + 1] - a[p + 1], vz = a[r + 2] - a[p + 2]; if (Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) > min) far.push(ix[i], ix[i + 1], ix[i + 2]); } const f = new THREE.BufferGeometry(); for (const n in g.attributes) f.setAttribute(n, g.attributes[n]); f.setIndex(new THREE.BufferAttribute(new Uint32Array(far), 1)); return f; }
+const shadeOf = (c, v) => { const k = .42 + .72 * v, w = 1 - v; return [c[0] * k * (1 - .10 * w), c[1] * k * (1 - .16 * w), c[2] * k * (1 + .10 * w)]; };
+export async function loadProps() {
+  [J, get] = await Promise.all([fetch('../models/props.json' + (window.VER || '')).then(r => r.json()), loadPack()]); for (const k in J.p) geo[k] = read('p/' + k, J.p[k]);
+  const H = 16, d = new Uint8Array(128 * H * 4); J.pal.forEach(([h, gl], x) => { const c = hex(parseInt(h.slice(1), 16)); for (let y = 0; y < H; y++) { const q = gl === 4 ? c : shadeOf(c, y / (H - 1)), i = (y * 128 + x) * 4; for (let k = 0; k < 3; k++) d[i + k] = Math.min(255, q[k] * 255); d[i + 3] = 255; } }); tex = new THREE.DataTexture(d, 128, H); tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
+}
+// houses join the building kit
+export function addHouses(kit) { for (const [k, fw, fd] of [['brickA', 13.6, 10.7], ['cafeA', 8.8, 8.2], ['terrace', 13.4, 8.8], ['towerA', 8.4, 8.4]]) { const o = J.p[k], g = geo[k]; kit[k] = { ...o, fw, fd, g, far: farCopy(g, .22), t: tex, list: [], pal: 1 }; } }
+// painted copies with vertex colours for things that move: weapons and the car
+// a car saved whole: corner and index counts, places, indices, normals, colours, kind of surface
+export function solidCar(key) { const b = get(key), [v, n] = new Uint32Array(b, 0, 2), g = new THREE.BufferGeometry(); let o = 8; const A = (name, T, k, norm) => { g.setAttribute(name, new THREE.BufferAttribute(new T(b.slice(o, o += v * k * T.BYTES_PER_ELEMENT)), k, norm)); }; A('position', Float32Array, 3); g.setIndex(new THREE.BufferAttribute(new Uint16Array(b.slice(o, o += n * 2)), 1)); A('normal', Int8Array, 3, true); A('color', Uint8Array, 3, true); A('aP', Uint8Array, 1); return g; }
+const G2 = {};
+export function painted(key) { // key: 'w/ember'
+  if (G2[key]) return G2[key]; const [t, n] = key.split('/'), o = J[t][n], g = t === 'p' ? geo[n] : read(key, o), v = o.nv, uv = g.attributes.uv.array, aK = g.attributes.aK.array, c = new Float32Array(v * 3), p = new Float32Array(v), names = J.pal, white = J.white;
+  for (let i = 0; i < v; i++) { const x = Math.floor(uv[i * 2] * 128), sh = (uv[i * 2 + 1] - .03) / .94, col = hex(parseInt(names[x][0].slice(1), 16)), q = aK[i] === 4 ? col : shadeOf(col, sh); c.set(x === white ? [q[0] / 1.05, q[1] / 1.05, q[2] / 1.05] : q, i * 3); p[i] = aK[i] === 4 ? 2 : aK[i] === 1 ? 3 : x === white ? 1 : 0; }
+  const r = new THREE.BufferGeometry(); r.setAttribute('position', g.attributes.position); r.setAttribute('normal', g.attributes.normal); r.setAttribute('color', new THREE.BufferAttribute(c, 3)); r.setAttribute('aP', new THREE.BufferAttribute(p, 1)); r.setIndex(g.index); return G2[key] = r;
+}
+// ---------- placed props: instanced, small ones vanish early ----------
+export const propMat = () => propMat.m ??= buildingMaterial(tex);
+const SEE = { lampA: 190, lampB: 190, traffic: 190, stallA: 130, cartA: 110, laundryA: 120, tankA: 200, pipes: 90, dumpA: 90, lightH: 640, shrineB: 380, toriiA: 260, bridgeS: 330, pierS: 230, portalA: 420, shopV1: 260, shopV2: 260, shopV3: 260, islet: 330, boatA: 160, tentA: 170, teaA: 140, hayA: 170, lampS: 110, fenceB: 120, signP: 110, campA: 90, logA: 90, ramenA: 260, stationA: 420, ticketM: 80, boardA: 170, boothA: 120, roundA: 130, caseA: 50, caseB: 50, catA: 40, catB: 45, umbA: 40, poleA: 210, railA: 130, hydraA: 60, hydraB: 90, lampR: 110, plinthA: 260 }, CAST = /lamp|traffic|stall|cart|laundry|bench|dump|tree|table|barrel|bike|planter|torii|shrine|shopV|lightH|tent|tea|hay|fence|bridge|sign|boat|ramen|station|board|booth|round|pole|plinth/, BIG = { lightH: 12, portalA: 20, shrineB: 10, bridgeS: 6, shopV1: 6, shopV2: 6, shopV3: 6, islet: 9, toriiA: 6, ramenA: 8, stationA: 27, roundA: 5, plinthA: 8 };
+export class Props {
+  constructor() { this.by = {}; this.n = 0; this.mat = buildingMaterial(tex); }
+  add(k, x, y, z, r = 0, s = 1) { (this.by[k] ??= []).push({ x, y, z, m: new THREE.Matrix4().makeRotationY(r).scale(V3(s, s, s)).setPosition(x, y, z), c: .94 + ((x * 7.3 + z * 3.1) % 1 + 1) % 1 * .12 }); this.n++; }
+  addM(k, x, z, m) { (this.by[k] ??= []).push({ x, y: m.elements[13], z, m, c: 1 }); }
+  build(G) { const mat = this.mat; this.im = Object.entries(this.by).map(([k, l]) => { const lod = [geo[k], farCopy(geo[k], .018)].map(g => { const m = new THREE.InstancedMesh(g, mat, l.length); m.setColorAt(0, new THREE.Color(1, 1, 1)); m.count = 0; m.frustumCulled = false; m.renderOrder = -6.5; G.add(m); return m; }); return { l, lod, d: SEE[k] || 70, r: BIG[k] || 3, cast: CAST.test(k), k }; }); }
+  cull(cam, dist) { const q = Math.min(1, dist / 340); for (const k of this.im) { const n = [0, 0], far = k.d * q; for (const o of k.l) { if (o.dead) continue; const dx = o.x - cam.x, dz = o.z - cam.z, d = Math.hypot(dx, dz); if (d > far) continue; if (!sees(dx, dz, k.r)) continue; const i = d > 30 + k.r * 2 ? 1 : 0, m = k.lod[i]; m.setMatrixAt(n[i], o.m); m.setColorAt(n[i]++, COL.setRGB(o.c, o.c, o.c)); } k.lod.forEach((m, i) => { m.count = n[i]; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }); } }
+}
+const COL = new THREE.Color();
+export { TAU };
