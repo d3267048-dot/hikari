@@ -19,6 +19,8 @@ export class Street {
     if (b.lamp) { b.dark = []; const a = w.glow.a; for (let k = 0; k < w.glow.n; k++) { const o = k * 9; if (Math.hypot(a[o] - b.x, a[o + 2] - b.z) < 1.3) { b.dark.push([o + 3, a[o + 3], a[o + 4], a[o + 5]]); a[o + 3] = a[o + 4] = a[o + 5] = 0; } } w.glow.buf.needsUpdate = true; b.off = lamps.filter(l => Math.hypot(l.x - b.x, l.z - b.z) < 1.3).map(l => { const z = l.z; l.z = 1e6; return [l, z]; }); }
     if (b.water && !quiet) this.jets.push({ x: b.x, z: b.z, t: 26 }); if (b.kind === 'binA') f.loot = loot.find(l => l.k === 'bin' && Math.hypot(l.x - b.x, l.z - b.z) < .4); this.changed?.(); return f;
   }
+  get bikes() { return this.bk ??= this.all.filter(b => b.kind === 'bikeA'); }
+  claim(i) { const b = this.all[i], k = this.f.findIndex(f => f.b === b); if (k >= 0) { this.drop(this.f[k]); this.f.splice(k, 1); } b.o.dead = 1; b.s.y1 = -9; this.changed?.(); } // somebody rides it: nothing stands here any more
   drop(f) { for (const m of f.ms) { this.w.G.remove(m); m.dispose(); } }
   raise(i) { const b = this.all[i]; if (!b?.o.dead) return; b.o.dead = 0; b.s.y1 = b.y1; const k = this.f.findIndex(f => f.b === b); if (k >= 0) { const f = this.f[k]; if (f.loot) { f.loot.x = b.x; f.loot.z = b.z; } this.drop(f); this.f.splice(k, 1); } if (b.dark) { const a = this.w.glow.a; for (const [o, r, g, l] of b.dark) { a[o] = r; a[o + 1] = g; a[o + 2] = l; } this.w.glow.buf.needsUpdate = true; for (const [l, z] of b.off) l.z = z; b.dark = null; } this.changed?.(); }
   fallen() { return this.all.filter(b => b.o.dead); }

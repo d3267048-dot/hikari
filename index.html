@@ -6,6 +6,7 @@
 <meta name="claude:search" content="Аниме-игра на выживание в браузере: большой открытый японский город, смена дня и ночи, неон, машины и тени по ночам. Демид и Давид зажигают пять маяков, собирают припасы, сражаются и проходят сюжет вдвоём по коду комнаты или с напарником. Рисованная 3D-графика в духе комикса, управление с клавиатуры и с телефона.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#120d1c">
+<link rel="preload" as="image" href="models/splash.webp" fetchpriority="high">
 <link rel="stylesheet" href="css/game.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 </head>
@@ -36,6 +37,7 @@
 
 <section id="bag" class="sheet" hidden aria-label="Рюкзак"><header><h2>Рюкзак</h2><button data-close>Закрыть</button></header><div class="cols"><div id="items"></div><div><h3>Создать</h3><div id="crafts"></div></div><div class="wide"><h3>Оружие</h3><div id="arms"></div></div><div class="wide"><h3>Улучшения. Монет: <span id="purse">0</span></h3><div id="shop"></div></div></div><canvas id="big" width="640" height="640"></canvas></section>
 
+<div id="splash" aria-hidden="true"></div>
 <section id="menu" class="on">
   <div id="title"><h1>Хикари</h1><p>Город теней</p></div>
   <div id="load"><i></i><span>Рисую город…</span></div>
