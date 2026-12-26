@@ -10,7 +10,7 @@ const read = (key, o) => { // same layout as the baked buildings
 export function farCopy(g, min) { const a = g.attributes.position.array, ix = g.index.array, far = []; for (let i = 0; i < ix.length; i += 3) { const [p, q, r] = [ix[i] * 3, ix[i + 1] * 3, ix[i + 2] * 3], ux = a[q] - a[p], uy = a[q + 1] - a[p + 1], uz = a[q + 2] - a[p + 2], vx = a[r] - a[p], vy = a[r + 1] - a[p + 1], vz = a[r + 2] - a[p + 2]; if (Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) > min) far.push(ix[i], ix[i + 1], ix[i + 2]); } const f = new THREE.BufferGeometry(); for (const n in g.attributes) f.setAttribute(n, g.attributes[n]); f.setIndex(new THREE.BufferAttribute(new Uint32Array(far), 1)); return f; }
 const shadeOf = (c, v) => { const k = .42 + .72 * v, w = 1 - v; return [c[0] * k * (1 - .10 * w), c[1] * k * (1 - .16 * w), c[2] * k * (1 + .10 * w)]; };
 export async function loadProps() {
-  [J, get] = await Promise.all([fetch('models/props.json').then(r => r.json()), loadPack()]); for (const k in J.p) geo[k] = read('p/' + k, J.p[k]);
+  [J, get] = await Promise.all([fetch('models/props.json' + (window.VER || '')).then(r => r.json()), loadPack()]); for (const k in J.p) geo[k] = read('p/' + k, J.p[k]);
   const H = 16, d = new Uint8Array(128 * H * 4); J.pal.forEach(([h, gl], x) => { const c = hex(parseInt(h.slice(1), 16)); for (let y = 0; y < H; y++) { const q = gl === 4 ? c : shadeOf(c, y / (H - 1)), i = (y * 128 + x) * 4; for (let k = 0; k < 3; k++) d[i + k] = Math.min(255, q[k] * 255); d[i + 3] = 255; } }); tex = new THREE.DataTexture(d, 128, H); tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
 }
 // houses join the building kit
