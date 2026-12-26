@@ -191,19 +191,26 @@ export function charOutline(own) {
     fragmentShader: COMMON + `uniform float uGhost,uDis; uniform sampler2D uBody; varying vec3 vC,vW,vL; varying vec2 vU; varying float vF; void main(){ if(vF>3.5)discard; /* the face has its own drawn lines */ vec3 ic=vF>2.5?texture(uBody,vU).rgb*.8:vC; if(uDis>0.&&texture(uNoise,vL.xy*.9+vL.z*.4).r<uDis*.9)discard; gl_FragColor=vec4(fog(uGhost>.5?vec3(.42,.12,.75):ic*.16,vW),1.); }`,
   });
 }
-export function carMaterial(outline) {
+export function carMaterial(outline, dents) {
   return std({
-    uniforms: U, side: outline ? THREE.BackSide : THREE.FrontSide,
-    vertexShader: `attribute vec3 color; attribute float aP; varying vec3 vC,vN,vW; varying float vP;
-      void main(){ vP=aP; vC=color;
+    uniforms: U, side: outline ? THREE.BackSide : THREE.FrontSide, defines: dents ? { DENTS: 1 } : {},
+    vertexShader: `attribute vec3 color; attribute float aP; attribute vec4 aD; varying vec3 vC,vN,vW; varying float vP;
+      void main(){ vP=aP; vC=color; vec3 q=position;
       #ifdef USE_INSTANCING_COLOR
       if(aP>.5&&aP<1.5) vC*=instanceColor;
+      #endif
+      #ifdef DENTS
+      { // crumple: aD = how badly the front, back, left and right are pushed in
+        float a=sin(q.x*6.3+q.y*4.7)*.5+sin(q.y*8.1+q.x*2.9+q.z*3.3)*.5, f=smoothstep(.75,2.1,q.z)*aD.x, b=smoothstep(.85,2.1,-q.z)*aD.y;
+        q.z-=f*(.52+.26*a); q.z+=b*(.46+.24*a); q.y+=(aD.x*smoothstep(.55,1.1,q.z)*smoothstep(1.75,1.15,q.z)*step(.55,q.y)*.2+f*.07*a+b*.07*a)*step(.4,q.y);
+        float l=smoothstep(.5,.95,q.x)*aD.z,r=smoothstep(.5,.95,-q.x)*aD.w,z=1.-smoothstep(.9,1.7,abs(q.z)); q.x-=l*z*(.24+.14*a); q.x+=r*z*(.24+.14*a);
+        float w=max(max(f,b),max(l,r)*z); vC*=1.-w*(.45+.3*a); if(aP>1.5&&aP<2.5&&max(f,b)>.32)vC*=.12; }
       #endif
       mat4 m=modelMatrix;
       #ifdef USE_INSTANCING
       m=m*instanceMatrix;
       #endif
-      vN=normalize(mat3(m)*normal); vec4 w=m*vec4(position,1.); ${outline ? 'w.xyz+=vN*clamp(.006+distance(cameraPosition,w.xyz)*.0012,.01,.04);' : ''} vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+      vN=normalize(mat3(m)*normal); vec4 w=m*vec4(q,1.); ${outline ? 'w.xyz+=vN*clamp(.006+distance(cameraPosition,w.xyz)*.0012,.01,.04);' : ''} vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
     fragmentShader: COMMON + `varying vec3 vC,vN,vW; varying float vP; void main(){ ${outline ? 'if(vP>1.5)discard; gl_FragColor=vec4(fog(vec3(.05,.03,.04),vW),1.);' : `
       vec3 n=normalize(vN),vd=normalize(cameraPosition-vW); float lit=smoothstep(0.,.1,dot(n,uSun))*shadow(vW,n); vec3 c=vC*(mix(uGnd,uSky,n.y*.4+.6)+uSunCol*lit*.9);
       c+=vC*cityTint(vW)*uNight*.7; vec3 r=reflect(-vd,n); float g=smoothstep(.1,.5,r.y); if(vP>.5&&vP<1.5)c+=(uSky*.35+cityTint(vW+r*20.)*uNight*.3)*smoothstep(.55,.62,texture(uNoise,r.xz*.3+vW.xz*.02).r)*g*.7;
