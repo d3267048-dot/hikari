@@ -1,6 +1,7 @@
 // Anime characters built in code: lofted body, painted face, real hair strands, 14-bone skeleton, procedural animation.
 import * as THREE from 'three';
 import { rng, clamp, hex, mul, TAU, lerp, damp, smooth, loadPack } from './util.js';
+import { painted } from './props.js';
 import { charMaterial, charOutline, carMaterial, V3 } from './gfx.js';
 
 export const B = { hips: 0, chest: 1, head: 2, aL: 3, fL: 4, aR: 5, fR: 6, tL: 7, sL: 8, oL: 9, tR: 10, sR: 11, oR: 12, w: 13 };
@@ -162,7 +163,8 @@ for (let i = 0; i < 8; i++) { const f = i % 2; CAST['ped' + i] = { seed: 50 + i,
 
 // ---------- weapons ----------
 const wmat = {};
-function weapon(kind) {
+export function weapon(kind) {
+  if (kind !== 'bat' && kind !== 'katana') { const g = painted('w/' + kind), o = new THREE.Group(); wmat.a ??= carMaterial(false); wmat.b ??= carMaterial(true); const bow = kind === 'prism' || kind === 'plume'; o.add(new THREE.Mesh(g, wmat.a), new THREE.Mesh(g, wmat.b)); o.scale.setScalar(bow ? 1.05 : .98); return o; }
   const b = new Body(), w = w1(0), T = (pts, r, c, s = 7, f = 1) => b.tube(pts, r, c, w, s, f), wood = hex(0xc8935a);
   if (kind === 'bat') { T([[0, 0, -.1], [0, 0, -.08], [0, 0, .08], [0, .02, .3], [0, .04, .62], [0, .042, .68], [0, .042, .7]], [.005, .024, .017, .024, .036, .034, .005], [hex(0x2a2428), hex(0x2a2428), wood, wood, wood, wood]); }
   else if (kind === 'katana') { T([[0, 0, -.14], [0, 0, -.13], [0, 0, .08], [0, 0, .09]], [.004, .017, .016, .012], [hex(0xc23a2c), hex(0x2a2a3a), hex(0x2a2a3a)]); T([[0, 0, .085], [0, 0, .09], [0, 0, .1], [0, 0, .105]], [.005, .042, .042, .005], hex(0xe0b040), 10); T([[0, 0, .1], [0, .012, .4], [0, .045, .75], [0, .07, .9]], [.017, .016, .013, .001], [hex(0xdfe8f0), hex(0xf4faff), hex(0xffffff)], 6, .35); }
@@ -175,7 +177,7 @@ export async function loadHeroes(base = 'models/') {
   await Promise.all(['demid', 'david', 'zombie'].map(async n => {
     const zs = n === 'zombie' ? ['z0', 'z1', 'z2', 'z3', 'brute'] : null, tl = new THREE.TextureLoader(), [j, buf, c] = await Promise.all([fetch(base + n + '.json').then(r => r.json()), loadPack().then(f => f(n)), zs ? Promise.all(zs.map(z => tl.loadAsync(`${base}zombie_${CAST[z].tex}.webp`))) : tl.loadAsync(base + n + '.webp')]); for (const t of zs ? c : [c]) t.anisotropy = 4;
     const v = j.nv, pos = new Float32Array(buf, 0, v * 3), uv = new Float32Array(buf, v * 12, v * 2); let o = v * 20; const take = (T, k) => { const r = new T(buf, o, v * k); o += v * k; return r; }; const nr = take(Int8Array, 3), cl = take(Uint8Array, 3), fl = take(Uint8Array, 1), si = take(Uint8Array, 4), sw = take(Uint8Array, 4); o += -o & 3; const ix = new Uint32Array(buf, o, j.n);
-    const g = new THREE.BufferGeometry(), A = (k, r, m, nm) => g.setAttribute(k, new THREE.BufferAttribute(r, m, nm)); A('position', pos, 3); A('uv', uv, 2); A('normal', nr, 3, true); A('color', cl, 3, true); A('aF', Float32Array.from(fl), 1); A('skinIndex', si, 4); A('skinWeight', sw, 4, true); g.setIndex(new THREE.BufferAttribute(ix, 1));
+    const g = new THREE.BufferGeometry(), A = (k, r, m, nm) => g.setAttribute(k, new THREE.BufferAttribute(r, m, nm)); A('position', pos, 3); A('uv', uv, 2); A('normal', nr, 3, true); A('color', cl, 3, true); A('aF', Float32Array.from(fl), 1); A('skinIndex', si, 4); A('skinWeight', sw, 4, true); g.setIndex(new THREE.BufferAttribute(ix, 1)); const lite = new THREE.BufferGeometry(); for (const k in g.attributes) lite.setAttribute(k, g.attributes[k]); lite.setIndex(new THREE.BufferAttribute(new Uint32Array(buf, o + j.n * 4, j.n2), 1)); g.lite = lite;
     const q = (a, c2) => new THREE.Quaternion().setFromUnitVectors(V3(...j.J[c2]).sub(V3(...j.J[a])).normalize(), DOWN), off = {}; for (const a of [3, 5]) { const o2 = new THREE.Quaternion().setFromUnitVectors(V3(...(a === 3 ? j.dirL : j.dirR)), DOWN); off[a] = [null, o2]; off[a + 1] = [o2.clone().invert(), o2]; if (a === 5) off[13] = [o2.clone().invert(), null]; } for (const a of [7, 10]) { const t = q(a, a + 1), s2 = q(a + 1, a + 2); off[a] = [null, t]; off[a + 1] = [t.clone().invert(), s2]; off[a + 2] = [s2.clone().invert(), null]; }
     if (zs) { const t = faceTexture(CAST.z0), U2 = j.U.map(m => new THREE.Matrix4().fromArray(m)); zs.forEach((z, i) => { cache[z] = { g, t }; rigs[z] = { J: j.J, off, c: c[i], U: U2 }; }); return; }
     cache[n] = { g, t: heroFace(n, j.face) }; rigs[n] = { J: j.J, off, c, fc: [...j.face.o, j.face.w] };
@@ -187,7 +189,7 @@ export class Actor {
     const o = CAST[kind], k = cache[kind] ??= { g: buildBody(o), t: faceTexture(o) }; this.kind = kind; this.o = o; this.g = new THREE.Group(); this.scale = o.scale || 1; this.g.scale.set(this.scale * (o.wide || 1), this.scale, this.scale * (o.wide || 1));
     this.u = { uFace: { value: k.t }, uFr: { value: 0 }, uFlash: { value: 0 }, uGhost: { value: o.ghost ? 1 : o.zomb ? .3 : 0 }, uDis: { value: 0 }, uLamp: { value: V3() }, uLampD: { value: V3(0, 1, 0) }, uArt: { value: 0 }, uFc: { value: V3(0, 0, 0) } };
     const rg = this.rig = rigs[kind], RJ = rg ? REST.map((r, i) => [...rg.J[i], r[3]]) : REST; this.y0 = RJ[0][1]; if (rg) { this.u.uBody = { value: rg.c }; this.u.uArt.value = 1; if (rg.fc) this.u.uFc.value.set(...rg.fc); } this.b = RJ.map(([x, y, z, p], i) => { const b = new THREE.Bone(); const q = p < 0 ? [0, 0, 0] : RJ[p]; b.position.set(x - q[0], y - q[1], z - q[2]); return b; }); if (o.arm && !rg) for (const i of [4, 6]) b_len(this.b[i], o.arm); REST.forEach(([, , , p], i) => { if (p >= 0) this.b[p].add(this.b[i]); }); this.g.add(this.b[0]);
-    const m = new THREE.SkinnedMesh(k.g, charMaterial(this.u)), l = new THREE.SkinnedMesh(k.g, charOutline(this.u)); this.g.add(m, l); this.g.updateMatrixWorld(true); const sk = new THREE.Skeleton(this.b); if (rg?.U) sk.boneInverses.forEach((q, i) => q.multiply(rg.U[i])); /* the sculpt is posed mid-step; U stands it upright */ m.bind(sk); l.bind(sk, m.bindMatrix); m.boundingSphere = l.boundingSphere = new THREE.Sphere(V3(0, 1, 0), 2.2); if (!o.ghost) m.layers.enable(1); this.m = m; this.l = l;
+    const m = new THREE.SkinnedMesh(k.g, charMaterial(this.u)), l = new THREE.SkinnedMesh(k.g.lite || k.g, charOutline(this.u)); this.full = k.g; this.lite = k.g.lite; this.g.add(m, l); this.g.updateMatrixWorld(true); const sk = new THREE.Skeleton(this.b); if (rg?.U) sk.boneInverses.forEach((q, i) => q.multiply(rg.U[i])); /* the sculpt is posed mid-step; U stands it upright */ m.bind(sk); l.bind(sk, m.bindMatrix); m.boundingSphere = l.boundingSphere = new THREE.Sphere(V3(0, 1, 0), 2.2); if (!o.ghost) (this.lite ? l : m).layers.enable(1); this.m = m; this.l = l; m.renderOrder = -9; l.renderOrder = -8.5;
     this.r = new Float32Array(42); this.t = new Float32Array(42); this.ph = Math.random() * 6; this.hy = 0; this.hyT = 0; this.tm = Math.random() * 9; this.lean = 0; this.lampT = 0;
   }
   hold(kind) { if (this.wk === kind) return; if (this.wo) this.b[13].remove(this.wo); this.wk = kind; if (kind) this.b[13].add(this.wo = weapon(kind)); else this.wo = null; }
@@ -210,6 +212,7 @@ export class Actor {
     if (s.down) { S(0, -1.45); S(1, .1); S(3, .2, 0, 1.1); S(5, .1, 0, -1.3); S(7, -.3); S(8, .7); S(10, .05); S(11, .2); hy = -.76; k = 9; }
     const p = s.p || 0, e = (a, b) => smooth(a, b, p);
     if (s.act === 'atk') { k = 40; const nn = s.n % 3; if (nn < 2) { const d = nn ? -1 : 1, sw = lerp(-1.05, 1.15, e(.22, .52)) * d * (1 - e(.72, 1) * .7); S(1, .16, sw, 0); S(0, .05, sw * .35, 0); S(5, -1.42 + .1 * d, 0, -.25 - .5 * d * (1 - e(.2, .5))); S(6, -.28 - .8 * (1 - e(.2, .45))); S(3, -.5, 0, .5); S(4, -1.2); S(7, -.42 * d); S(8, .35); S(10, .42 * d); S(11, .35); S(2, 0, -sw * .5); } else { const q = e(.3, .52), up = e(0, .28); S(5, lerp(-.4, -3.0, up) + q * 2.35, 0, .12); S(6, -.9 * up * (1 - q) - .15); S(3, lerp(-.4, -2.7, up) + q * 2.0, 0, -.1); S(4, -.9 * (1 - q) - .3); S(1, -.32 * up + q * .95, 0, 0); S(0, q * .15); S(7, -.75 * q - .2); S(8, .7 * q + .2); S(10, .45); S(11, .35); hy = -.12 * q; } }
+    if (s.act === 'shoot') { k = 30; const q = e(.0, .35), l = e(.45, .55); S(1, 0, .45, 0); S(0, 0, .3, 0); S(2, 0, -.7, 0); S(5, -1.52, -.45, 0); S(6, -.03); S(3, -1.45, 0, .35 + .25 * q); S(4, -1.5 - .75 * q + .9 * l); S(7, -.25, .2); S(8, .2); S(10, .3); S(11, .15); }
     if (s.act === 'claw') { k = 26; const up = e(0, .5), q = e(.55, .72); S(5, lerp(-.7, -2.7, up) + q * 2.0, 0, -.3); S(6, -.5 * (1 - q)); S(3, lerp(-.7, -2.4, up) + q * 1.7, 0, .3); S(4, -.5 * (1 - q)); S(1, -.25 * up + q * .95, 0, 0); S(2, -.3); S(7, -.5 * q); S(8, .5 * q); S(10, .4 * q); }
     if (s.act === 'slam') { k = 22; const up = e(0, .6), q = e(.68, .8); for (const a of [3, 5]) { S(a, -3.0 * up + q * 2.2, 0, a === 3 ? .2 : -.2); S(a + 1, -.4 * (1 - q)); } S(1, -.45 * up + q * 1.25); S(7, -.9 * q); S(8, .9 * q); S(10, -.4 * q); S(11, .9 * q); hy = -.22 * q; }
     if (s.act === 'cast') { k = 14; S(3, -2.7, 0, .5); S(4, -.2); S(5, -2.7, 0, -.5); S(6, -.2); S(1, -.25); S(2, -.4); hy = .12 + Math.sin(tm * 5) * .04; }
@@ -223,6 +226,8 @@ export class Actor {
     this.u.uFr.value = s.act === 'atk' || s.act === 'throw' || s.act === 'claw' || s.act === 'slam' || s.act === 'hit' ? 2 : s.down ? 1 : (tm % 3.7) < .13 || (s.talk && Math.sin(tm * 11) > .2 && Math.sin(tm * 2.3) > -.4) ? ((tm % 3.7) < .13 ? 1 : this.rig ? 3 : 2) : 0;
     this.u.uFlash.value = Math.max(0, this.u.uFlash.value - dt * 7);
   }
+  // far figures use the light mesh
+  detail(d) { if (!this.lite) return; const g = d > 16 ? this.lite : this.full; if (this.m.geometry !== g) this.m.geometry = g; this.l.visible = d < 45; }
   lamp(near, night) { const u = this.u, L = u.uLamp.value; const s = near ? near.s * night * 1.05 : 0; L.lerp(near ? V3(near.c[0] * s, near.c[1] * s, near.c[2] * s) : V3(), .2); if (near) u.uLampD.value.lerp(V3(...near.d.slice(0, 3)), .2).normalize(); }
   dispose() { this.m.material.dispose(); this.l.material.dispose(); this.m.skeleton.dispose(); }
 }

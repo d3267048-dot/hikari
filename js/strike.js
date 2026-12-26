@@ -1,12 +1,14 @@
 // Hand-drawn looking fight effects: sword arcs, impact stars, dust. All cut out with hard edges, no soft glow.
 import * as THREE from 'three';
-import { U, V3 } from './gfx.js';
+import { U, V3, carMaterial } from './gfx.js';
+import { painted } from './props.js';
 
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), S = V3(), P = V3(), E = new THREE.Euler();
 const mesh = (scene, g, n, vs, fs) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), c = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); g.setAttribute('iA', a); g.setAttribute('iC', c); const m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: vs, fragmentShader: fs }), n); m.frustumCulled = false; m.count = 0; m.renderOrder = 5; scene.add(m); return { m, a, c, n, l: [] }; };
-const HEAD = `varying vec2 vU; varying vec4 vA; varying vec3 vC; uniform sampler2D uNoise;`;
+const FZ = V3(0, 0, 1), HEAD = `varying vec2 vU; varying vec4 vA; varying vec3 vC; uniform sampler2D uNoise;`;
 export class Strikes {
   constructor(scene) {
+    this.scene = scene; this.ar = [];
     const g = new THREE.BufferGeometry(), p = [], u = [], ix = [], N = 28; for (let i = 0; i <= N; i++) { const t = i / N, a = (t - .5) * 3.3; for (const r of [.62, 1.95]) { p.push(Math.sin(a) * r, 0, Math.cos(a) * r); u.push(t, r > 1 ? 1 : 0); } if (i < N) { const k = i * 2; ix.push(k, k + 1, k + 3, k, k + 3, k + 2); } }
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix);
     this.s = mesh(scene, g, 8, `attribute vec4 iA; attribute vec3 iC; ${HEAD} void main(){ vU=uv; vA=iA; vC=iC; gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.); }`,
@@ -15,6 +17,9 @@ export class Strikes {
     this.b = mesh(scene, new THREE.PlaneGeometry(2, 2), 10, bb, `${HEAD} float h(float x){return fract(sin(x*91.7)*4371.3);} void main(){ float t=vA.x; vec2 p=vU; float r=length(p),a=atan(p.y,p.x); float k=11.,id=floor(a/6.2832*k+.5),f=abs(fract(a/6.2832*k+.5)-.5)*2.; id=mod(id+k,k); float L=mix(.45,1.,h(id+vA.y*7.)); float grow=smoothstep(0.,.22,t)*(1.-.15*t); float spike=mix(.24,L,pow(1.-f,2.2))*grow; float hole=smoothstep(.35,1.,t)*1.02; float d=spike-r; if(d<0.||r<hole*spike)discard; vec3 c=d<.035?vec3(.16,.05,.06):d<.13?vC:d<.24?mix(vC,vec3(1.,.93,.5),.75):vec3(1.); gl_FragColor=vec4(c*1.2,1.); }`);
     this.d = mesh(scene, new THREE.PlaneGeometry(2, 2), 40, bb, `${HEAD} uniform vec3 uSky,uSunCol; void main(){ float t=vA.x; vec2 p=vU; float r=length(p); float n=texture(uNoise,p*.21+vA.z).r-.5; float e=.72+n*.75-r; float er=texture(uNoise,p*.33+vA.z*1.7).r; if(e<0.||er<t*1.15-.28)discard; float lit=step(.0,p.y*.8+p.x*.25+n*.9); vec3 c=vC*(uSky*.75+.25+uSunCol*(.25+.5*lit)); if(e<.05)c*=.62; gl_FragColor=vec4(c,.92); }`);
   }
+  // arrows: whoever shot it sees it fly, only the shooter's own arrows count hits
+  arrow(f, pitch, mine) { if (!this.am) { const g = painted('w/arrow'); this.am = [new THREE.InstancedMesh(g, carMaterial(false), 24), new THREE.InstancedMesh(g, carMaterial(true), 24)]; for (const m of this.am) { m.frustumCulled = false; m.count = 0; this.scene.add(m); } } const c = Math.cos(pitch); this.ar.push({ x: f.x + Math.sin(f.r) * .7, y: f.y + 1.38, z: f.z + Math.cos(f.r) * .7, vx: Math.sin(f.r) * c * 38, vy: -Math.sin(pitch) * 38, vz: Math.cos(f.r) * c * 38, t: 0, mine }); if (this.ar.length > 24) this.ar.shift(); }
+  fly(dt, glow, views, wall, hit) { if (!this.am) return; let n = 0; this.ar = this.ar.filter(a => { a.t += dt; if (a.t > (a.stuck ? 5 : 2.2)) return false; if (!a.stuck) for (let i = 0; i < 3; i++) { const h = dt / 3; a.x += a.vx * h; a.y += a.vy * h; a.z += a.vz * h; a.vy -= 4 * h; for (const v of views.values()) if (v.st !== 'die' && Math.hypot(v.x - a.x, v.z - a.z) < .62 * v.a.scale && a.y > v.y && a.y < v.y + 2 * v.a.scale) { if (a.mine) hit(v, a.x, a.y, a.z); return false; } if (wall(a.x, a.y, a.z)) { a.stuck = 1; a.t = 0; break; } } return true; }); for (const a of this.ar) { if (!a.stuck) for (let i = 0; i < 5; i++) glow.add(a.x - a.vx * i * .007, a.y - a.vy * i * .007, a.z - a.vz * i * .007, .45, .85, 1, .07 * (1 - i / 6), 3); Q.setFromUnitVectors(FZ, P.set(a.vx, a.vy, a.vz).normalize()); M.compose(P.set(a.x, a.y, a.z), Q, S.setScalar(1.15)); for (const m of this.am) m.setMatrixAt(n, M); n++; } for (const m of this.am) { m.count = n; m.instanceMatrix.needsUpdate = true; } }
   push(k, o) { const l = this[k].l; if (l.length >= this[k].n) l.shift(); l.push({ t: 0, ...o }); }
   // n: 0 and 1 are flat swings from either side, 2 comes down from above
   slash(f, n, c, big = 1) { this.push('s', { f, n: n % 3, c, L: n % 3 === 2 ? .34 : .27, big, q: Math.random() }); }

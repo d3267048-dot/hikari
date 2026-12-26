@@ -265,7 +265,7 @@ export function makeSky() {
         float cl=floor(az*95.); float bh=.012+.06*h12(vec2(cl,4.))*h12(vec2(floor(az*13.),2.)); if(h<bh){ c=mix(uFog,uTop*.55,.22); vec2 g=vec2(az*620.,h*520.); float w=step(.62,h12(floor(g)+cl)); vec2 f=step(.3,fract(g)); c+=w*f.x*f.y*uNight*vec3(1.,.72,.42)*.55*smoothstep(0.,.02,h); }
         c=mix(uFog,c,smoothstep(-.01,.03,h)); gl_FragColor=vec4(c,1.); }`,
   }));
-  m.frustumCulled = false; m.renderOrder = -10; return m;
+  m.frustumCulled = false; m.renderOrder = 60; return m;
 }
 
 // ---------- time of day ----------
@@ -394,7 +394,7 @@ export function makeTextures(renderer, onStep) {
 
   const n = out.length, data = new Uint8Array(SZ * SZ * 4 * n);
   out.forEach(([a, b], l) => { for (let y = 0; y < SZ; y++) { let s = y * SZ * 4, d = (l * SZ * SZ + (SZ - 1 - y) * SZ) * 4; for (let x = 0; x < SZ; x++, s += 4, d += 4) { data[d] = a[s]; data[d + 1] = a[s + 1]; data[d + 2] = a[s + 2]; data[d + 3] = b[s]; } } });
-  const t = new THREE.DataArrayTexture(data, SZ, SZ, n); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; U.uTex.value = t; out.length = 0;
+  const t = new THREE.DataArrayTexture(data, SZ, SZ, n); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; U.uTex.value = t; out.length = 0;
 
   { // cloud panorama: flat bottoms, puffy tops, hard edges
     const c = document.createElement('canvas'); c.width = 2048; c.height = 512; const k = c.getContext('2d'); const cloud = (X, Y, w, h) => { const n = Math.max(4, Math.round(w / 34)), pf = Array.from({ length: n }, (_, i) => { const t = (i + .5) / n, e = Math.sin(t * Math.PI) ** .8; return [X - w / 2 + t * w, (.45 + R() * .6) * h * e + 5, e]; }); for (const ox of [-2048, 0, 2048]) { k.save(); k.beginPath(); k.rect(X + ox - w, Y - h * 3, w * 2, h * 3); k.clip(); for (const [col, dy, m] of [['#000', 0, 1], ['#fff', -h * .2, .93]]) { k.fillStyle = col; k.beginPath(); for (const [x, r] of pf) { k.moveTo(x + ox + r * m, Y - r * .45 + dy); k.ellipse(x + ox, Y - r * .45 + dy, r * m, r * m, 0, 0, 7); } k.fill(); if (col === '#000') { k.beginPath(); k.ellipse(X + ox, Y, w * .62, h * .3, 0, 0, 7); k.fill(); } } k.restore(); } };

@@ -52,7 +52,7 @@ export class Grove {
   build(G) {
     const by = {}; for (const t of this.list) { t.m4 = new THREE.Matrix4().makeRotationY(t.r).scale(V3(t.s, t.s * (.94 + (t.r % .12)), t.s)).setPosition(t.x, t.y, t.z); (by['w' + t.m] ??= []).push(t); (by[t.kind + t.m] ??= []).push(t); }
     for (const [k, l] of Object.entries(by)) { const wood = k[0] === 'w' && k.length === 2, m = l[0].m, kind = l[0].kind, geo = wood ? this.woodG[m] : this.crownG[k] ??= crownGeometry(kinds[m], LOOKS[kind][0], 7 + m), mat = wood ? this.wood : this.mat[kind === 'pink' || kind === 'maple' ? kind : 'leaf'];
-      const lod = geo.map(g => { const o = new THREE.InstancedMesh(g, mat, l.length); o.setColorAt(0, new THREE.Color(1, 1, 1)); o.frustumCulled = false; o.count = 0; o.layers.enable(wood ? 1 : 2); G.add(o); return o; }); this.im.push({ l, lod, wood }); }
+      const lod = geo.map(g => { const o = new THREE.InstancedMesh(g, mat, l.length); o.setColorAt(0, new THREE.Color(1, 1, 1)); o.frustumCulled = false; o.count = 0; o.layers.enable(wood ? 1 : 2); o.renderOrder = wood ? -4 : -3; G.add(o); return o; }); this.im.push({ l, lod, wood }); }
   }
   cull(cam, dir, dist, near = 42) { for (const k of this.im) { const n = [0, 0]; for (const t of k.l) { const dx = t.x - cam.x, dz = t.z - cam.z, d = Math.hypot(dx, dz), f = dx * dir.x + dz * dir.z; if (d > dist + 20) continue; if (d > 24 && (f < -8 || (d > 40 && f / d < .4))) continue; const q = d > near ? 1 : 0, m = k.lod[q]; m.setMatrixAt(n[q], t.m4); m.setColorAt(n[q]++, COL.setRGB(...(k.wood ? BARK[t.kind] : t.c))); } k.lod.forEach((m, q) => { m.count = n[q]; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }); } }
 }
