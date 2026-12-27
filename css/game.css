@@ -102,3 +102,11 @@ body:has(#speedo:not([hidden])) #pow{visibility:hidden}
 
 #load{position:relative}#load em{position:absolute;right:0;top:23px;font:400 17px/1 Dela}#tip{margin:14px 0 0;max-width:36ch;font-size:15px;min-height:44px;color:#ffe9b8}
 body.photo #hud,body.photo #pops{display:none}#photo{position:fixed;inset:0;z-index:7;pointer-events:none;border:2px solid #fff5;margin:14px}#photo[hidden]{display:none}#photo p{position:absolute;left:16px;bottom:12px;margin:0;font-size:14px;text-shadow:0 1px 4px #000}#photo button{pointer-events:auto;position:absolute;right:16px;bottom:14px}#photo #phEnd{right:150px;background:#120d1ccc;color:#fff}#photo.fl{animation:fl .3s}@keyframes fl{from{background:#fff}to{background:#fff0}}
+
+#map .mtop p,#map button:not(.cols5 button){background:#122438dc;color:#fff;border:1px solid #ffffff50;border-radius:8px;box-shadow:0 2px 7px #06182a55;font:600 15px Rubik,sans-serif}
+#map .mtop h2{font:700 31px Rubik,sans-serif;color:white;text-shadow:0 2px 6px #142537}
+#map .mtop p{font-size:14px;font-weight:500}
+#map .cols5 button{min-width:0;width:40px;height:40px;min-height:0;border:2px solid #102033cc;opacity:1;box-shadow:0 2px 5px #14253788}
+#map button:hover{filter:brightness(1.25)}
+@media(max-width:740px){#map .mtop p{display:none}#map .mtop h2{display:block;font-size:23px}#map .mtop{justify-content:space-between}#map .mbot{flex-wrap:wrap;gap:5px}#map .cols5{gap:4px}#map .cols5 button{width:32px;height:32px}#map button:not(.cols5 button){font-size:13px;padding:6px 9px;min-width:36px}}
+#map .mtop,#map .mbot{z-index:2}#map .mtop button,#map .mbot button{pointer-events:auto}

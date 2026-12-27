@@ -728,9 +728,66 @@ function openness() {
   for (let j = 1; j < S - 1; j++) for (let i = 1; i < S - 1; i++) { const k = j * S + i; out[k * 4 + 2] = Math.min(1, (T[k] * 4 + (T[k - 1] + T[k + 1] + T[k - S] + T[k + S]) * 2 + T[k - S - 1] + T[k - S + 1] + T[k + S - 1] + T[k + S + 1]) / 12) * 255; }
   const t = new THREE.DataTexture(out, S, S); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
-export const drawMap = size => drawWorld(size, (g, t, k) => { // the city in the same pink ink as the reference sheet
-  const Q = size / 768 * .43; g.fillStyle = '#7f6a78'; g.fillRect(t(-HALF - 8), t(-HALF - 8), (2 * HALF + 16) * k, (2 * HALF + 16) * k);
-  const col = { neon: '#c88ca4', old: '#dcb0a8', park: '#a8a880', port: '#a09aa8', school: '#d8bca8', station: '#c49ca0', apart: '#c0a0b0', home: '#b0a48c' }, roof = { neon: '#e4c8c8', old: '#8c5468', park: '#6a4458', port: '#7c88a0', school: '#f0d8c0', station: '#d8a8a0', apart: '#dcc0c4', home: '#a86068' };
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { g.fillStyle = col[district(i, j)]; g.fillRect(t(cx(i) - 32), t(cx(j) - 32), 64 * k, 64 * k); } for (const s of solids) { const w = s.x1 - s.x0, d = s.z1 - s.z0; if (w > 5 && d > 5 && s.y1 > 3 && w < 60) { const D = districtAt((s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2); g.fillStyle = '#3a2434'; g.fillRect(t(s.x0) + 1.2 * Q, t(s.z0) + 1.6 * Q, w * k, d * k); g.fillStyle = roof[D]; g.fillRect(t(s.x0), t(s.z0), w * k, d * k); g.strokeStyle = '#4a2c40'; g.lineWidth = Q; g.strokeRect(t(s.x0), t(s.z0), w * k, d * k); } }
-  g.fillStyle = '#5c8aa8'; g.fillRect(t(-HALF - 8), t(114.5), (2 * HALF + 16) * k, 11 * k); g.fillStyle = '#b8485c'; for (let i = 0; i < N; i++) g.fillRect(t(cx(i) - 2.5), t(112), 5 * k, 16 * k); g.fillStyle = '#6a4a50'; g.fillRect(t(-470), t(RAIL.z - 4.7), t(END) - t(-470), 9.4 * k); g.strokeStyle = '#d8b8a8'; g.lineWidth = Q * 1.6; g.setLineDash([Q * 4, Q * 4]); g.beginPath(); g.moveTo(t(-470), t(RAIL.z)); g.lineTo(t(END), t(RAIL.z)); g.stroke(); g.setLineDash([]);
-  for (const s of solids) if (!s.land && s.x1 - s.x0 < .9 && s.x1 - s.x0 > .35 && Math.abs(s.y1 - 6) < .01) { const x = t((s.x0 + s.x1) / 2), y = t((s.z0 + s.z1) / 2); if (((x * 7 + y * 13) | 0) % 3) continue; g.fillStyle = 'rgba(112,140,88,.62)'; g.beginPath(); g.arc(x, y, 2.5 * k, 0, 7); g.fill(); } });
+export const drawMap = size => drawWorld(size, (g, t, k, tree) => {
+  const R=rng(740), rect=(x,z,w,h,c)=>{
+    g.fillStyle=c;g.fillRect(t(x),t(z),w*k,h*k);
+  };
+  const tones={neon:'#877e8b',old:'#ba956f',park:'#85a351',port:'#899598',school:'#d6bd94',station:'#c6ac8c',apart:'#a7a397',home:'#acaf73'};
+  // Shelves of shallow water along the two sea walls.
+  for(const axis of [0,1]){
+    const water=g.createLinearGradient(t(368),t(368),t(axis?368:470),t(axis?470:368));
+    water.addColorStop(0,'#e4f7e8');water.addColorStop(.065,'#53b9b9');
+    water.addColorStop(.3,'#198699aa');water.addColorStop(1,'#19799700');
+    rect(axis?-368:368,axis?368:-368,axis?736:102,axis?102:736,water);
+  }
+  rect(-368,-368,736,736,'#585e65');
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+    const x=cx(i),z=cx(j),d=district(i,j);
+    rect(x-34,z-34,68,68,'#ded1b2');
+    const block=g.createLinearGradient(t(x-32),t(z-32),t(x+24),t(z+32));
+    block.addColorStop(0,tones[d]);block.addColorStop(1,d==='port'?'#526271':d==='neon'?'#56446c':'#959861');
+    rect(x-32,z-32,64,64,block);
+    if(d==='old'||d==='home')for(let n=0;n<27;n++)tree(x+R.range(-27,27),z+R.range(-27,27),R.range(7,13),d==='old'?2:1);
+    for(let a=-30;a<32;a+=8){
+      rect(x+a,z-40,4,.82,'#cec4a7');rect(x-40,z+a,.82,4,'#cec4a7');
+      if(R()<.76)tree(x+a,z+30,R.range(5,10),d==='old'?2:1);
+      if(R()<.64)tree(x-30,z+a,R.range(6,11),d==='old'?2:1);
+    }
+    if(d==='park')for(let n=0;n<48;n++)tree(x+R.range(-29,29),z+R.range(-29,29),R.range(8,14),R()<.2?2:1);
+  }
+  rect(-368,113,736,14,'#e0bd8a');rect(-368,114.5,736,11,'#268290');
+  for(let i=0;i<=N;i++)rect(cx(i)-40-7,112,14,16,'#646169');
+  for(let i=0;i<N;i++)rect(cx(i)-2.5,112,5,16,'#b25036');
+  for(const s of solids){
+    const w=s.x1-s.x0,d=s.z1-s.z0;
+    if((w===8 && d===2.5)||(w===2.5 && d===8)){
+      rect(s.x0+1,s.z0+1,w,d,'#263344');
+      rect(s.x0,s.z0,w,d,R.pick(['#ac5038','#d4ac62','#336383','#d8d2bc']));
+    }
+  }
+  const buildings=solids.filter(s=>s.x1-s.x0>5 && s.z1-s.z0>5 && s.y1>3 && s.x1-s.x0<60 && s.z1-s.z0<65 && !s.land);
+  buildings.sort((a,b)=>a.z1-b.z1);
+  for(const s of buildings){
+    const x=s.x0,z=s.z0,w=s.x1-x,d=s.z1-z;
+    const zone=districtAt(x+w/2,z+d/2), h=clamp(s.y1*.48,2,26);
+    const tall=zone==='neon'||h>9, color=tall?R.pick(['#90a8bb','#b6adb5','#75939f','#b0c5c9']):R.pick(['#ac5944','#6d8293','#976358','#c69a78','#655865']);
+    rect(x+h*.5,z+2,w,d,'#20222c70');
+    rect(x+1.5,z+1,w,d,'#18243452');
+    rect(x,z+d-h,w,h,tall?'#364355':'#745748');
+    rect(x,z+d-h,w*.19,h,'#dad5bd77');
+    for(let y=2;y<h;y+=3)rect(x+.8,z+d-y,w-1.6,.75,zone==='neon'?R.pick(['#5ecadd','#f18abd','#dfb29b']):'#b4b7ac');
+    rect(x-.5,z-h-.5,w+1,d+1,'#493d40');
+    rect(x,z-h,w,d,color);rect(x,z-h,w,1.2,'#f8e4bd');
+    rect(x,z-h,1,d,'#f5ebd8a0');
+    if(tall){
+      rect(x+w*.18,z-h+d*.22,w*.57,d*.45,'#37445799');
+      rect(x+w*.16,z-h+d*.18,w*.53,d*.4,'#d0cebd');
+    }else{
+      rect(x,z-h+d*.5,w,d*.5,'#311c304a');
+      rect(x,z-h+d*.5,w,.75,'#ffefb786');
+    }
+  }
+  rect(-470,RAIL.z-4,END+470,8,'#433c42');
+  for(let x=-470;x<END;x+=6)rect(x,RAIL.z-3,2,6,'#baa388');
+  for(const z of [-230,-90,10,70])rect(368,z-1.6,26,3.2,'#c39060');
+});
