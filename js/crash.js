@@ -15,7 +15,7 @@ export function tumble(o, dt) {
 }
 // was this person hit by one of the moving cars? movers: [car, vx, vz]
 export function runOver(movers, x, z, y) {
-  for (const [c, vx, vz] of movers) { if (Math.abs(y - (c.y || 0)) > 1.3) continue; const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > 9) continue; const s = Math.sin(c.r), k = Math.cos(c.r), f = dx * s + dz * k, l = dx * k - dz * s; if (Math.abs(f) > 2.45 || Math.abs(l) > 1.15) continue; const v = Math.hypot(vx, vz); if (v < 4 || dx * vx + dz * vz < -.4 * v) continue; const e = Math.sign(l) * 1.8; return { c, v, vx: vx * .82 + k * e, vz: vz * .82 - s * e }; } return null;
+  for (const [c, vx, vz] of movers) { if (Math.abs(y - (c.y || 0)) > 1.3) continue; const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > 9) continue; const s = Math.sin(c.r), k = Math.cos(c.r), f = dx * s + dz * k, l = dx * k - dz * s; if (Math.abs(f) > (c.mo ? 1.5 : 2.45) || Math.abs(l) > (c.mo ? .7 : 1.15)) continue; const v = Math.hypot(vx, vz); if (v < 4 || dx * vx + dz * vz < -.4 * v) continue; const e = Math.sign(l) * 1.8; return { c, v, vx: vx * .82 + k * e, vz: vz * .82 - s * e }; } return null;
 }
 
 // ---------- flying parts and smoke ----------
