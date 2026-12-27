@@ -40,7 +40,7 @@ export class Powers {
   name(p, kind) { return p.n[kind === 'david' ? 1 : 0]; }
   get awake() { const { P, G } = this.X; return P.wake > G.t; }
   power() { return this.awake ? 1.6 : 1; }
-  gain(n) { const { P } = this.X; P.rei = Math.min(100, (P.rei ?? 50) + n * (this.awake ? 1.6 : 1)); }
+  gain(n) { const { P } = this.X; P.rei = Math.min(100, (P.rei ?? 50) + n * (this.awake ? 1.6 : 1) * (this.X.more?.() || 1)); }
   // a silhouette of light left behind in the same pose
   ghost(f, life = .42) { const l = this.gA[f.kind] ??= [], G = this.X.G; let o = l.find(q => q.t >= q.L); if (!o) { if (l.length >= 4) return; o = { a: new Actor(f.kind), t: 1, L: 1 }; l.push(o); this.scene.add(o.a.g); } const a = o.a; o.t = 0; o.L = life; a.g.position.copy(f.a.g.position); a.g.rotation.copy(f.a.g.rotation); a.b.forEach((b, i) => { b.quaternion.copy(f.a.b[i].quaternion); b.position.copy(f.a.b[i].position); }); const C = INK[f.kind]; a.u.uFlC.value.set(...(this.gn = !this.gn) ? C.a : C.b); a.g.visible = true; }
   cast(k) {

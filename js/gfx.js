@@ -366,9 +366,9 @@ export function charOutline(own) {
     fragmentShader: COMMON + `uniform float uGhost,uDis; uniform sampler2D uBody; varying vec3 vC,vW,vL; varying vec2 vU; varying float vF; void main(){ if(vF>3.5)discard; /* the face has its own drawn lines */ vec3 ic=vF>2.5?texture(uBody,vU).rgb*.8:vC; if(uDis>0.&&texture(uNoise,vL.xy*.9+vL.z*.4).r<uDis*.9)discard; gl_FragColor=vec4(fog(uGhost>.5?vec3(.42,.12,.75):(dot(ic,vec3(.33))>.55?ic*vec3(.33,.29,.38):ic.r-ic.b>.12?ic*vec3(.30,.20,.17):ic*vec3(.15,.14,.19)),vW),1.); }`,
   });
 }
-export function carMaterial(outline, body) { // body = { glsl, tex }: a car that can be bent
+export function carMaterial(outline, body, cop) { // body = { glsl, tex }: a car that can be bent
   return std({
-    uniforms: body ? { ...U, uCar: { value: body.tex } } : U, side: outline ? THREE.BackSide : THREE.FrontSide, defines: body ? { BODY: 1 } : {},
+    uniforms: body ? { ...U, uCar: { value: body.tex } } : U, side: outline ? THREE.BackSide : THREE.FrontSide, defines: body ? cop ? { BODY: 1, COP: 1 } : { BODY: 1 } : {},
     vertexShader: `attribute vec3 color; attribute float aP; varying vec3 vC,vN,vW; varying float vP;
       ${body ? body.glsl : ''}
       void main(){ vP=mod(aP,8.); vC=color; vec3 q=position,l=normal;
@@ -389,6 +389,9 @@ export function carMaterial(outline, body) { // body = { glsl, tex }: a car that
       #endif
       void main(){ ${outline ? 'if(vP>1.5)discard; gl_FragColor=vec4(fog(vec3(.05,.03,.04),vW),1.);' : `
       vec3 n=normalize(vN),vd=normalize(cameraPosition-vW),b=vC; float lamp=1.,hole=0.,crack=0.;
+      #ifdef COP
+      if(vP>.5&&vP<1.5){ float fw=fwidth(vQ.y)+.001; b=mix(vec3(.085,.085,.11),b,smoothstep(.70-fw,.70+fw,vQ.y)); vec2 e=vec2(vQ.z-.05,vQ.y-.50)/.12; float a=atan(e.x,e.y),r=length(e)*(1.+.34*cos(a*5.+3.1416)*.6); if(abs(vQ.x)>.5&&r<1.)b=vec3(.95,.70,.20); }
+      #endif
       #ifdef BODY
       vec3 fn=normalize(cross(dFdx(vW),dFdy(vW))); if(dot(fn,vd)<0.)fn=-fn; n=normalize(mix(n,fn,smoothstep(.05,.22,abs(vD)))); // bent metal shows its folds
       float s1=textureLod(uNoise,vQ.zy*vec2(.35,.9)+vQ.x*.21,0.).r,s2=textureLod(uNoise,vQ.zx*.9+vQ.y,0.).r;
