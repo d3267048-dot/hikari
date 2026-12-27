@@ -16,11 +16,20 @@ export function rng(seed) {
 }
 export const hex = h => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255];
 export const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
-// model geometry travels as deflated base64 in one json file: some hosts refuse raw binary files
-const PACK = 15607947; // bytes, written by pack.py for the progress bar
+// model geometry travels in one small binary file written by pack.py: differences in whole steps, byte planes apart, deflated
+const PACK = 7387995; // bytes, for the progress bar
+function unpack(q, len, seg) {
+  const a = new Uint8Array(len), w = len >> 2; if (!seg) { for (let p = 0; p < 4; p++) for (let i = 0, o = p * w; i < w; i++) a[i * 4 + p] = q[o + i]; a.set(q.subarray(w * 4), w * 4); return a.buffer; }
+  let o = 0, s = 0; for (const [t, v, c, k] of seg) {
+    if (t === 0) { a.set(q.subarray(s, s + v), o); s += v; o += v; }
+    else if (t === 1) { const F = new Float32Array(a.buffer, o, v * c); for (let e = 0; e < c; e++) { let x = 0; for (let i = 0; i < v; i++) { const z = q[s + i] | q[s + v + i] << 8 | q[s + v * 2 + i] << 16 | q[s + v * 3 + i] << 24; x += (z >>> 1) ^ -(z & 1); F[i * c + e] = x / k; } s += v * 4; } o += v * c * 4; }
+    else if (t === 2) { const U = new Uint32Array(a.buffer, o, v); let x = 0; for (let i = 0; i < v; i++) { const z = q[s + i] | q[s + v + i] << 8 | q[s + v * 2 + i] << 16 | q[s + v * 3 + i] << 24; x += (z >>> 1) ^ -(z & 1); U[i] = x; } s += v * 4; o += v * 4; }
+    else { for (let e = 0; e < c; e++) { let x = 0; for (let i = 0; i < v; i++) { x = x + q[s + i] & 255; a[o + i * c + e] = x; } s += v; } o += v * c; } }
+  return a.buffer;
+}
 let pack; export const loadPack = onP => pack ??= (async () => {
-  const res = await fetch('models/pack.json' + (window.VER || '')), rd = res.body?.getReader(); let j; if (rd) { const parts = []; let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; onP?.(Math.min(1, n / PACK)); } j = JSON.parse(await new Blob(parts).text()); } else j = await res.json();
-  const out = {}; await Promise.all(Object.entries(j).map(async ([k, [len, b64]]) => { const z = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), q = new Uint8Array(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), a = new Uint8Array(len), w = len >> 2; for (let p = 0; p < 4; p++) for (let i = 0, o = p * w; i < w; i++) a[i * 4 + p] = q[o + i]; a.set(q.subarray(w * 4), w * 4); out[k] = a.buffer; })); return k => out[k];
+  const res = await fetch('models/pack.dat' + (window.VER || '')); if (!res.ok) throw new Error('models ' + res.status); const all = new Uint8Array(PACK), rd = res.body?.getReader(); if (rd) { let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; if (n + value.length <= PACK) all.set(value, n); n += value.length; onP?.(Math.min(1, n / PACK)); } } else all.set(new Uint8Array(await res.arrayBuffer()).subarray(0, PACK));
+  const hl = new DataView(all.buffer).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(all.subarray(4, 4 + hl))), base = 4 + hl, out = {}; await Promise.all(Object.entries(head).map(async ([k, [len, off, z, seg]]) => { out[k] = unpack(new Uint8Array(await new Response(new Blob([all.subarray(base + off, base + off + z)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), len, seg); })); return k => out[k];
 })();
 
 // What the camera can see on the ground plane: things outside this wedge are not even sent to the graphics chip.
