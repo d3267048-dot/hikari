@@ -306,6 +306,37 @@ export function buildWorld(scene, renderer, kit, onStep) {
       prop('boardA', X - 11, Z - 5.4, .12); for (const s of [-1, 1]) solid(X - 11 + s * 2.6, Z - 5.4 - s * .3, .4, .4, 5); BOARDS.push({ draw: timetable, sw: 5.2, sign: [X - 11 + .022, 2.82 + .15, Z - 5.21, 1, .12] }); light(X - 11, 3.6, Z - 4.9, [1, .7, .3], 1.5, 0, 0); for (const o of [8.6, 9.8, 11]) { prop('ticketM', X + o, Z - 7.4); solid(X + o, Z - 7.4, 1.05, .7, 2); light(X + o, 1.6, Z - 6.9, [.6, .85, 1], .7, 0, 0); }
       prop('boothA', X + 15, Z - 6.4); solid(X + 15, Z - 6.4, 1.1, 1.1, 2.6); light(X + 15, 2.6, Z - 5.7, [1, .9, .7], 1, 3, 0); prop('roundA', X - 6, Z + 5.2); solid(X - 6, Z + 5.2, 7, 5, .6); solid(X - 6, Z + 5.2, 5, 7, .6); solid(X - 6, Z + 5.2, .5, .5, 6); light(X - 6, 5.3, Z + 5.2, [1, .9, .65], 1.6, 0, 0);
       for (const [k, x, z, r] of [['caseA', -2.2, -3.2, .3], ['caseB', -3, -2.9, -.5], ['caseB', 20.2, -7.2, 1], ['umbA', 21.4, -7.3, 0], ['caseA', -9.2, 20.2, .2]]) prop(k, X + x, Z + z, r, z > 15 ? 1.05 : .15); for (let i = 0; i < 6; i++) { prop('bikeA', X - 22 + i * .85, Z - 5.6, .15 + (i % 3) * .06); } prop('catB', X - 8.7, Z + 6.6, 1, .72);
+      // Station portico. Sweep the raised corners back into the brick facade.
+      {
+        const slate=hex(0x30435b), ridge=hex(0x57758a), brass=hex(0xf4b958), red=hex(0xa53a27);
+        const roof=(i,t)=>[X+i*.4,5.22+.98*t+.59*(i/18)**6*(1-t),Z-3.53-4.28*t];
+        const uv=[[0,0],[0,1],[1,1],[1,0]];
+        for(let i=-18;i<18;i++){
+          const a=roof(i,0), b=roof(i+1,0);
+          g.quad(a,roof(i,1),roof(i+1,1),b,[0,.975,.223],uv,slate,L.plain);
+          for(const [drop,w,c] of [[.16,.34,red],[.035,.105,brass],[.36,.12,slate]]){
+            const z=a[2]+(c===brass?.17:0);
+            g.beam([a[0],a[1]-drop,z],[b[0],b[1]-drop,z],w,c);
+          }
+          g.box(a[0]+.20,a[1]-.49,a[2]-.44,.135,.14,.95,{c:red,ink:false});
+        }
+        for(let i=-18;i<=18;i++)g.beam(roof(i,0),roof(i,1),Math.abs(i)===18?.19:.085,ridge);
+        for(const s of [-1,1]){
+          for(const dx of [3.2,6.1]){
+            const x=X+s*dx,z=Z-4.8;
+            g.box(x,.2,z,.49,4.55,.49,{c:red});
+            for(const [y,w,h,c] of [[.16,.67,.45,slate],[.61,.57,.1,brass],[4.12,.56,.1,brass],[4.22,.72,.22,slate],[4.44,1.12,.24,red]]){
+              g.box(x,y,z,w,h,w,{c});
+            }
+            for(const t of [-1,1])g.beam([x,3.81,z],[x+t*.94,4.77,z],.16,red);
+          }
+          // Gold diamond inlay on the sign frame.
+          const x=X+s*3.26,z=Z-7.34;
+          for(const t of [-1,1])for(const v of [-1,1])
+            g.beam([x+t*.46,8.15,z],[x,8.15+v*.46,z],.082,brass);
+          for(let j=-1;j<=1;j++)g.box(x+j*.12,8.01,z,.065,.28,.085,{c:brass});
+        }
+      }
       // Nine hand-painted paper lights per span, attached to the existing supports.
       if (propGeo.festival) {
         prop('festival', X, Z - 4.48, 0, 4.66);
