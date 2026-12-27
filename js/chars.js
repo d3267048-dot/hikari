@@ -173,6 +173,15 @@ export const CAST = {
 };
 const PR = rng(404); // eight reusable passers-by
 for (let i = 0; i < 8; i++) { const f = i % 2; CAST['ped' + i] = { seed: 50 + i, lod: 1, skin: PR.pick([0xf7d5bd, 0xf0c8a8, 0xfbe0d0]), hair: PR.pick([0x2a2024, 0x4a3024, 0x7a5030, 0x1c1c24, 0xc89a58]), hairHi: 0x8a7468, style: f ? PR.pick(['bob', 'long', 'long']) : PR.pick(['short', 'messy', 'spiky']), fem: f, top: PR.pick([0xd85a4a, 0x3a7a9a, 0xe8c060, 0x5a8a5a, 0xf0e8dc, 0x8a5a9a, 0x3a4468]), inner: PR.pick([0xf4f0e8, 0x2a2c38]), open: PR() < .5 ? 1 : 0, pants: PR.pick([0x3a4258, 0x5a4a40, 0x2c2c34, 0x8a8070]), skirt: f && PR() < .7 ? PR.pick([0x3a4468, 0xa84858, 0x4a6a5a]) : 0, socks: 0x2a2a34, shoe: PR.pick([0x4a3428, 0x2a2a30, 0xe8e4dc]), iris: PR.pick(['#4a3020', '#2a5a7a', '#3a6a3a']), smile: 1, eh: f ? 24 : 20, scale: f ? .94 : 1, pack: PR() < .4 ? PR.pick([0x8a4a3a, 0x3a5a7a]) : 0 }; }
+// six more with a trade or an age of their own: 8 fishmonger, 9 grandmother, 10 schoolgirl, 11 schoolboy, 12 clerk in a coat, 13 cook
+Object.assign(CAST, {
+  ped8: { seed: 61, lod: 1, skin: 0xe6b48c, hair: 0x2a2220, hairHi: 0x6a5648, style: 'short', top: 0x2f5f8a, inner: 0xf2ece0, open: 1, pants: 0x34404c, apron: 0x3a6a96, stout: 1.14, hat: 'band', hatC: 0xf4f0e6, shoe: 0x2a3a44, iris: '#3a2c20', beard: '#4a3c34' },
+  ped9: { seed: 62, lod: 1, skin: 0xf0cdb0, hair: 0xd0ccd2, hairHi: 0xf6f4f8, style: 'bun', fem: 1, top: 0x8a5a78, inner: 0xf0e6d6, pants: 0x4a3a48, skirt: 0x5a4458, skirtY: .26, stout: 1.1, shoe: 0x4a3830, iris: '#4a3a30', old: 1, smile: 1, scale: .86 },
+  ped10: { seed: 63, lod: 1, skin: 0xfde2d6, hair: 0x3a2630, hairHi: 0x7a5a6a, style: 'long', fem: 1, top: 0x2c3c6a, inner: 0xf6f4f0, open: 1, shirtBand: 0xc23a3a, pants: 0x2c3658, skirt: 0x34447a, skirtY: .54, socks: 0xf4f2ee, pack: 0x7a3a2c, shoe: 0x3a2822, iris: '#5a3a6a', smile: 1, scale: .92 },
+  ped11: { seed: 64, lod: 1, skin: 0xf6d2b4, hair: 0x4a2f22, hairHi: 0x8a6248, style: 'messy', top: 0xe8a030, inner: 0xf6f0e4, pants: 0x44648a, shorts: 1, socks: 0xf2efe8, hat: 'cap', hatC: 0xc8402e, pack: 0x2f6a5a, shoe: 0xd84a3a, sole: 0xffffff, iris: '#3a5a3a', smile: 1, scale: .74, headS: 1.28 },
+  ped12: { seed: 65, lod: 1, skin: 0xf2caa8, hair: 0x1c1a20, hairHi: 0x4a4650, style: 'short', top: 0x4a4e58, inner: 0xf4f2ee, open: 1, shirtBand: 0x8a2c38, coat: 0x4a4e58, pants: 0x2c2e38, shoe: 0x1c1a1e, iris: '#2c3444', angry: 6, scale: 1.02 },
+  ped13: { seed: 66, lod: 1, skin: 0xeec09a, hair: 0x5a2c1e, hairHi: 0x9a5a40, style: 'bob', fem: 1, top: 0xf4efe4, inner: 0xf4efe4, pants: 0x6a4436, apron: 0xd0503a, hat: 'band', hatC: 0xd0503a, shoe: 0x4a342a, iris: '#6a4020', smile: 1, scale: .95 } });
+
 
 // ---------- weapons ----------
 const wmat = {};
