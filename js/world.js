@@ -8,7 +8,7 @@ import { drawWorld } from './map.js';
 import { furnish, shopSigns, BOARDS, timetable, SHOPS, SITES, TRADE, pic } from './places.js';
 export { SHOPS, SITES, TRADE };
 import { packs, packed, pixels } from './bc.js';
-import { land, slope, inCity, deckAt, region, shape, WATER, PLACE, O as LO, END, shoreE, shoreS } from './terrain.js';
+import { at as cell, ROAD, land, slope, inCity, deckAt, region, shape, WATER, PLACE, O as LO, END, shoreE, shoreS } from './terrain.js';
 import { JETTY } from './rural.js';
 import { bendPoint, L, SIGN, V3, U, worldMaterial, buildingMaterial, contactMaterial, lineMaterial, foliageMaterial, waterMaterial, signMaterial, signTexture, GlowBatch, makeSky, quality } from './gfx.js';
 
@@ -604,7 +604,7 @@ export function buildWorld(scene, renderer, kit, onStep) {
   }
   // land rim, sea and canal water
   g = new Geo(); lv = new Leaves(); const E = HALF + RW; // the railway goes on, west to its tunnel and east across the sea
-  for (const [x, w] of [[-419, 102], [634, 532]]) { const y = RAIL.y, z = RAIL.z, cc = hex(0xe4dccc); g.box(x, y - 1, z, w, 1, 9.4, { l: L.concrete, us: 6, c: cc }); for (const s of [-1, 1]) { g.box(x, y, z + s * 4.5, w, 1, .35, { l: L.concrete, us: 4, c: cc }); for (const e of [-.75, .75]) g.box(x, y + .02, z + s * 2.1 + e, w, .14, .1, { c: hex(0x8a8078), ink: false }); } g.box(x, y, z, w, .03, 8, { l: L.dirt, us: 3, c: hex(0xc8b0a0), ink: false, faces: 16 }); for (let p = x - w / 2 + 12; p < x + w / 2 - 4; p += 24) { const f = p > 0 ? -7 : land(p, z) - 1; g.box(p, f, z, 1.6, y - 1 - f, 1.4, { l: L.concrete, us: 3, c: cc }); g.box(p, y - 1.7, z, 1.6, .7, 7.5, { l: L.concrete, us: 3, c: cc }); solid(p, z, 1.6, 1.4, y - f, f); } }
+  for (const [x, w] of [[-419, 102], [634, 532]]) { const y = RAIL.y, z = RAIL.z, cc = hex(0xe4dccc); g.box(x, y - 1, z, w, 1, 9.4, { l: L.concrete, us: 6, c: cc }); for (const s of [-1, 1]) { g.box(x, y, z + s * 4.5, w, 1, .35, { l: L.concrete, us: 4, c: cc }); for (const e of [-.75, .75]) g.box(x, y + .02, z + s * 2.1 + e, w, .14, .1, { c: hex(0x8a8078), ink: false }); } g.box(x, y, z, w, .03, 8, { l: L.dirt, us: 3, c: hex(0xc8b0a0), ink: false, faces: 16 }); for (let p = x - w / 2 + 12; p < x + w / 2 - 4; p += 24) { if (cell(ROAD, p, z) < 2.4) continue; /* the road runs under it */ const f = p > 0 ? -7 : land(p, z) - 1; g.box(p, f, z, 1.6, y - 1 - f, 1.4, { l: L.concrete, us: 3, c: cc }); g.box(p, y - 1.7, z, 1.6, .7, 7.5, { l: L.concrete, us: 3, c: cc }); solid(p, z, 1.6, 1.4, y - f, f); } }
   // Reflective rails at the waterfront ends, clear of the piers and country exits.
   for (const alongX of [true,false]) for (let i=0;i<=N;i++) {
     if (i===6) continue;
