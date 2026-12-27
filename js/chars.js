@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { rng, clamp, hex, mul, TAU, lerp, damp, smooth, loadPack, coarse } from './util.js';
 import { painted } from './props.js';
+import { packs, packed, pixels } from './bc.js';
 import { charMaterial, charOutline, carMaterial, V3 } from './gfx.js';
 
 export const B = { hips: 0, chest: 1, head: 2, aL: 3, fL: 4, aR: 5, fR: 6, tL: 7, sL: 8, oL: 9, tR: 10, sR: 11, oR: 12, w: 13 };
@@ -62,7 +63,7 @@ const LOOK = {
 const EYES = [{}, { shut: 1, bi: 6, bo: 6 }, { up: 15, lo: -8, bi: 26, bo: -8 }, { shut: 2, bi: -12, bo: -4 }, { up: -15, lo: 5, ir: .70, bi: -30, bo: -26 }, { up: 8, lo: -10, bi: 17, bo: -2 }, { up: 7, lo: -3, bi: -26, bo: 14 }, { up: 25, lo: -2, bi: 6, bo: -14 }];
 export const MOOD = { calm: [0, 0], smile: [0, 1], happy: [3, 7], shock: [4, 4], angry: [2, 5], firm: [5, 0], sad: [6, 6], doubt: [7, 6] };
 function heroFace(n, f) {
-  const big = matchMedia('(pointer: coarse)').matches ? 512 : 800, c = document.createElement('canvas'); c.width = big * 4; c.height = big * 2; const g = c.getContext('2d'), L = LOOK[n], k = (f.e[1][0] - f.e[0][0]) / L.sep, mid = (f.e[0][0] + f.e[1][0]) / 2, P = (a) => { g.beginPath(); g.moveTo(a[0], a[1]); for (let i = 2; i < a.length; i += 6) g.bezierCurveTo(a[i], a[i + 1], a[i + 2], a[i + 3], a[i + 4], a[i + 5]); };
+  const big = matchMedia('(pointer: coarse)').matches ? 512 : 640, c = document.createElement('canvas'); c.width = big * 4; c.height = big * 2; const g = c.getContext('2d'), L = LOOK[n], k = (f.e[1][0] - f.e[0][0]) / L.sep, mid = (f.e[0][0] + f.e[1][0]) / 2, P = (a) => { g.beginPath(); g.moveTo(a[0], a[1]); for (let i = 2; i < a.length; i += 6) g.bezierCurveTo(a[i], a[i + 1], a[i + 2], a[i + 3], a[i + 4], a[i + 5]); };
   const at = (u, v, sx, fn) => { g.save(); g.translate(u, 1 - v); g.scale(k * sx, k); fn(); g.restore(); }; g.lineCap = g.lineJoin = 'round';
   for (let fr = 0; fr < 8; fr++) {
     const E = EYES[fr]; g.setTransform(big, 0, 0, big, fr % 4 * big, (fr >> 2) * big); g.save(); g.beginPath(); g.rect(.01, .01, .98, .98); g.clip();
@@ -91,7 +92,7 @@ function heroFace(n, f) {
       else if (fr === 5) { const w = m * .74; g.fillStyle = '#fff6f0'; P([-w, -12, -w * .5, -18, w * .5, -18, w, -12, w * .9, 20, -w * .9, 20, -w, -12]); g.fill(); g.lineWidth = 6; g.stroke(); g.lineWidth = 3.5; g.beginPath(); g.moveTo(-w * .9, 3); g.lineTo(w * .9, 3); for (const q of [-.5, 0, .5]) { g.moveTo(w * q, -14); g.lineTo(w * q, 16); } g.stroke(); } else if (fr === 6) { g.lineWidth = 7; P([-m * .8, 9, -m * .35, -5, m * .35, -5, m * .8, 9]); g.stroke(); low(); } else { const w = m * .82, A = [-w, -16, -w * .4, -6, w * .4, -6, w, -16, w * .8, 46, -w * .8, 46, -w, -16]; g.save(); P(A); g.fillStyle = '#6e1f24'; g.fill(); g.clip(); g.fillStyle = '#fff6f0'; g.fillRect(-w, -18, w * 2, 18); g.fillStyle = '#d8696a'; g.beginPath(); g.ellipse(0, 40, w * .5, 18, 0, 0, 7); g.fill(); g.restore(); g.lineWidth = 6; P(A); g.stroke(); } });
     g.restore();
   }
-  const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t;
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 8; t.onUpdate = () => { c.width = c.height = 1; t.onUpdate = null; }; return t;
 }
 
 const w1 = b => [[b, 1]], w2 = (a, b, t = .5) => [[a, 1 - t], [b, t]];
@@ -165,7 +166,7 @@ export const CAST = {
   runner: { seed: 10, ghost: 1, skin: 0x100c18, hair: 0x100c18, hairHi: 0x2a1c40, style: 'spiky', top: 0x100c18, pants: 0x100c18, shoe: 0x100c18, sole: 0x100c18, arm: 1.12, claw: 1, stout: .74, legs: .74, lod: 1, eye: '#ff9ac0', scale: .84, grin: 1 },
   // the user's zombie sculpt in four sets of clothes
   z0: { zomb: 1, blank: 1, tex: 'a' }, z1: { zomb: 1, blank: 1, tex: 'b', scale: 1.04 }, z2: { zomb: 1, blank: 1, tex: 'c', scale: .97 }, z3: { zomb: 1, blank: 1, tex: 'd', scale: .93 },
-  brute: { zomb: 1, blank: 1, tex: 'e', scale: 1.5, wide: 1.22 },
+  demon: { blank: 1, scale: 1.92 }, brute: { zomb: 1, blank: 1, tex: 'e', scale: 1.5, wide: 1.22 },
   oni: { seed: 12, ghost: 1, skin: 0x100c18, hair: 0x2a0c18, hairHi: 0x6a1c30, style: 'long', top: 0x100c18, pants: 0x100c18, shoe: 0x100c18, sole: 0x100c18, arm: 1.2, claw: 1, stout: 1.45, legs: 1.35, lod: 1, horns: 1, eye: '#ffc040', grin: 1, scale: 1.75, headS: 1.05 },
   boss: { seed: 13, ghost: 1, skin: 0x100c18, hair: 0x100c18, hairHi: 0x2a1c40, style: 'none', top: 0x181020, inner: 0x501828, open: 1, pants: 0x100c18, coat: 0x140e1c, shoe: 0x100c18, sole: 0x100c18, arm: 1.2, claw: 1, stout: 1.05, hat: 'conductor', eye: '#ff3a4a', scale: 2.7 },
 };
@@ -193,12 +194,13 @@ function hollows(P, N, ix, n) {
 const cache = {}, rigs = {}, DOWN = V3(0, -1, 0);
 // Heroes are the author's own sculpts, painted and rigged in Blender.
 export async function loadHeroes(base = 'models/') {
-  const clips = fetch(base + 'anim.json' + (window.VER || '')).then(r => r.json()); await Promise.all(['demid', 'david', 'zombie'].map(async n => {
-    const zs = n === 'zombie' ? ['z0', 'z1', 'z2', 'z3', 'brute'] : null, tl = new THREE.TextureLoader(), [j, buf, c] = await Promise.all([fetch(base + n + '.json' + (window.VER || '')).then(r => r.json()), loadPack().then(f => f(n)), zs ? Promise.all(zs.map(z => tl.loadAsync(`${base}zombie_${CAST[z].tex}.webp`))) : tl.loadAsync(base + n + '.webp')]); for (const t of zs ? c : [c]) t.anisotropy = 4;
+  const clips = fetch(base + 'anim.json' + (window.VER || '')).then(r => r.json()); await Promise.all(['demid', 'david', 'zombie', 'demon'].map(async n => {
+    const zs = n === 'zombie' ? ['z0', 'z1', 'z2', 'z3', 'brute'] : null, tl = new THREE.TextureLoader(), [j, buf, c] = await Promise.all([fetch(base + n + '.json' + (window.VER || '')).then(r => r.json()), loadPack().then(f => f(n)), zs ? Promise.all(zs.map(async z => { const u = `${base}zombie_${CAST[z].tex}.webp`; if (packs()) try { const im = await createImageBitmap(await (await fetch(u)).blob()), n = im.width, d = pixels(im, n, n); im.close(); return await packed(d, n, n, { aniso: 4 }); } catch { /* below */ } return tl.loadAsync(u); })) : n === 'demon' ? null : tl.loadAsync(base + n + '.webp')]); for (const t of zs ? c : c ? [c] : []) t.anisotropy = 4;
     const v = j.nv, pos = new Float32Array(buf, 0, v * 3), uv = new Float32Array(buf, v * 12, v * 2); let o = v * 20; const take = (T, k) => { const r = new T(buf, o, v * k); o += v * k; return r; }; const nr = take(Int8Array, 3), cl = take(Uint8Array, 3), fl = take(Uint8Array, 1), si = take(Uint8Array, 4), sw = take(Uint8Array, 4); o += -o & 3; const ix = new Uint32Array(buf, o, j.n);
-    const g = new THREE.BufferGeometry(), A = (k, r, m, nm) => g.setAttribute(k, new THREE.BufferAttribute(r, m, nm)); A('position', pos, 3); A('uv', uv, 2); A('normal', nr, 3, true); A('color', cl, 3, true); A('aF', Float32Array.from(fl), 1); A('skinIndex', si, 4); A('skinWeight', sw, 4, true); g.setIndex(new THREE.BufferAttribute(ix, 1)); A('aCv', zs ? hollows(pos, nr, ix, v) : Float32Array.from({ length: v }, (_, i) => (cl[i * 3 + 1] - 128) / 127), 1); const lite = new THREE.BufferGeometry(); for (const k in g.attributes) lite.setAttribute(k, g.attributes[k]); lite.setIndex(new THREE.BufferAttribute(new Uint32Array(buf, o + j.n * 4, j.n2), 1)); g.lite = lite;
+    const g = new THREE.BufferGeometry(), A = (k, r, m, nm) => g.setAttribute(k, new THREE.BufferAttribute(r, m, nm)); A('position', pos, 3); A('uv', uv, 2); A('normal', nr, 3, true); A('color', cl, 3, true); A('aF', Float32Array.from(fl), 1); A('skinIndex', si, 4); A('skinWeight', sw, 4, true); g.setIndex(new THREE.BufferAttribute(ix, 1)); A('aCv', zs || n === 'demon' ? hollows(pos, nr, ix, v) : Float32Array.from({ length: v }, (_, i) => (cl[i * 3 + 1] - 128) / 127), 1); const lite = new THREE.BufferGeometry(); for (const k in g.attributes) lite.setAttribute(k, g.attributes[k]); lite.setIndex(new THREE.BufferAttribute(new Uint32Array(buf, o + j.n * 4, j.n2), 1)); g.lite = lite;
     const q = (a, c2) => new THREE.Quaternion().setFromUnitVectors(V3(...j.J[c2]).sub(V3(...j.J[a])).normalize(), DOWN), off = {}; for (const a of [3, 5]) { const o2 = new THREE.Quaternion().setFromUnitVectors(V3(...(a === 3 ? j.dirL : j.dirR)), DOWN); off[a] = [null, o2]; off[a + 1] = [o2.clone().invert(), o2]; if (a === 5) off[13] = [o2.clone().invert(), null]; } for (const a of [7, 10]) { const t = q(a, a + 1), s2 = q(a + 1, a + 2); off[a] = [null, t]; off[a + 1] = [t.clone().invert(), s2]; off[a + 2] = [s2.clone().invert(), null]; }
     if (zs) { const t = faceTexture(CAST.z0), U2 = j.U.map(m => new THREE.Matrix4().fromArray(m)); zs.forEach((z, i) => { cache[z] = { g, t }; rigs[z] = { J: j.J, off, c: c[i], U: U2 }; }); return; }
+    if (n === 'demon') { const c1 = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); c1.needsUpdate = true; cache[n] = { g, t: faceTexture(CAST.z0) }; rigs[n] = { J: j.J, off, c: c1 }; return; }
     cache[n] = { g, t: heroFace(n, j.face) }; rigs[n] = { J: j.J, off, c, fc: [...j.face.o, j.face.w] };
   }));
   for (const [k, c] of Object.entries(await clips)) CLIP[k] = { ...c, k: Float32Array.from(c.k.flat()) };

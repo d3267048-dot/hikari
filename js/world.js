@@ -7,6 +7,7 @@ import { Land, FarTown } from './land.js';
 import { drawWorld } from './map.js';
 import { furnish, shopSigns, BOARDS, timetable, SHOPS, SITES, TRADE, pic } from './places.js';
 export { SHOPS, SITES, TRADE };
+import { packs, packed, pixels } from './bc.js';
 import { land, slope, inCity, deckAt, region, shape, WATER, PLACE, O as LO, END } from './terrain.js';
 import { L, SIGN, V3, U, worldMaterial, buildingMaterial, contactMaterial, lineMaterial, foliageMaterial, waterMaterial, signMaterial, signTexture, GlowBatch, makeSky, quality } from './gfx.js';
 
@@ -136,6 +137,7 @@ export const RAIL = { z: -120, y: 6.4 }; // elevated line above the road between
 
 // Keep hero art sharp. Only the 21 building atlases use a smaller mip chain on memory-constrained devices.
 async function buildingAtlas(url) {
+  if (packs()) try { const n = quality.compact ? 512 : 1024, im = await createImageBitmap(await (await fetch(url)).blob()), d = pixels(im, n, n); im.close(); return await packed(d, n, n, { aniso: 8 }); } catch { /* the plain way below */ }
   if (quality.compact && typeof createImageBitmap === 'function') {
     try {
       const res = await fetch(url);
