@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { rng, clamp, hex, mul, TAU, loadPack, sees } from './util.js';
 import { Grove, greenTexture, tileUV, T as TL } from './green.js';
-import { Props, addHouses, farCopy } from './props.js';
+import { Props, geo as propGeo, addHouses, farCopy } from './props.js';
 import { Land, FarTown } from './land.js';
 import { drawWorld } from './map.js';
 import { furnish, shopSigns, BOARDS, timetable, SHOPS, SITES, TRADE, pic } from './places.js';
@@ -134,9 +134,26 @@ export const districtAt = (x, z) => district(clamp(Math.round(x / P) + 4, 0, 8),
 const isCanal = (i, j) => j === 6; // canal replaces the road north of row 6 and runs into the sea
 export const RAIL = { z: -120, y: 6.4 }; // elevated line above the road between rows 2 and 3
 
+// Keep hero art sharp. Only the 21 building atlases use a smaller mip chain on memory-constrained devices.
+async function buildingAtlas(url) {
+  if (quality.compact && typeof createImageBitmap === 'function') {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(res.statusText);
+      const img = await createImageBitmap(await res.blob(), {
+        resizeWidth: 512, resizeHeight: 512, resizeQuality: 'high', imageOrientation: 'flipY'
+      });
+      const tex = new THREE.Texture(img);
+      tex.flipY = false;
+      tex.needsUpdate = true;
+      return tex;
+    } catch { /* Fall back on browsers without WebP bitmap resizing. */ }
+  }
+  return new THREE.TextureLoader().loadAsync(url);
+}
 export async function loadKit(base = 'models/b/') {
   const kit = await fetch(base + 'kit.json').then(r => r.json()); await Promise.all(Object.entries(kit).map(async ([k, o]) => {
-    const [buf, t] = await Promise.all([loadPack().then(f => f('b/' + (o.geo || k))), new THREE.TextureLoader().loadAsync(base + k + '.webp')]); t.anisotropy = 8; const v = o.nv, g = o.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(buf, 0, v * 3), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(buf, v * 12, v * 2), 2)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(buf, v * 20, v * 3), 3, true)); g.setAttribute('aK', new THREE.BufferAttribute(new Uint8Array(buf, v * 23, v), 1)); g.setAttribute('aI', new THREE.BufferAttribute(new Uint8Array(buf, v * 24, v), 1)); g.setAttribute('aM', new THREE.BufferAttribute(new Uint8Array(buf, v * 25, v), 1)); const o1 = v * 26 + (-(v * 26) & 3), o2 = o1 + v * 8; g.setAttribute('aS', new THREE.BufferAttribute(new Float32Array(buf, o1, v * 2), 2)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf, o2, o.n), 1)); o.t = t; o.list = []; { const a = g.attributes.position.array, ix = g.index.array, far = []; for (let i = 0; i < ix.length; i += 3) { const [p, q, r] = [ix[i] * 3, ix[i + 1] * 3, ix[i + 2] * 3], ux = a[q] - a[p], uy = a[q + 1] - a[p + 1], uz = a[q + 2] - a[p + 2], vx = a[r] - a[p], vy = a[r + 1] - a[p + 1], vz = a[r + 2] - a[p + 2]; if (Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) > .5) far.push(ix[i], ix[i + 1], ix[i + 2]); } o.far = new THREE.BufferGeometry(); for (const n in g.attributes) o.far.setAttribute(n, g.attributes[n]); o.far.setIndex(new THREE.BufferAttribute(new Uint32Array(far), 1)); } // far copies drop the small trim
+    const [buf, t] = await Promise.all([loadPack().then(f => f('b/' + (o.geo || k))), buildingAtlas(base + k + '.webp')]); t.anisotropy = 8; const v = o.nv, g = o.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(buf, 0, v * 3), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(buf, v * 12, v * 2), 2)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(buf, v * 20, v * 3), 3, true)); g.setAttribute('aK', new THREE.BufferAttribute(new Uint8Array(buf, v * 23, v), 1)); g.setAttribute('aI', new THREE.BufferAttribute(new Uint8Array(buf, v * 24, v), 1)); g.setAttribute('aM', new THREE.BufferAttribute(new Uint8Array(buf, v * 25, v), 1)); const o1 = v * 26 + (-(v * 26) & 3), o2 = o1 + v * 8; g.setAttribute('aS', new THREE.BufferAttribute(new Float32Array(buf, o1, v * 2), 2)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf, o2, o.n), 1)); o.t = t; o.list = []; { const a = g.attributes.position.array, ix = g.index.array, far = []; for (let i = 0; i < ix.length; i += 3) { const [p, q, r] = [ix[i] * 3, ix[i + 1] * 3, ix[i + 2] * 3], ux = a[q] - a[p], uy = a[q + 1] - a[p + 1], uz = a[q + 2] - a[p + 2], vx = a[r] - a[p], vy = a[r + 1] - a[p + 1], vz = a[r + 2] - a[p + 2]; if (Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) > .5) far.push(ix[i], ix[i + 1], ix[i + 2]); } o.far = new THREE.BufferGeometry(); for (const n in g.attributes) o.far.setAttribute(n, g.attributes[n]); o.far.setIndex(new THREE.BufferAttribute(new Uint32Array(far), 1)); } // far copies drop the small trim
   })); return kit;
 }
 // treasure chests: base and lid are two instanced meshes, the lid swings open when somebody takes the coins
@@ -247,6 +264,16 @@ export function buildWorld(scene, renderer, kit, onStep) {
       prop('boardA', X - 11, Z - 5.4, .12); for (const s of [-1, 1]) solid(X - 11 + s * 2.6, Z - 5.4 - s * .3, .4, .4, 5); BOARDS.push({ draw: timetable, sw: 5.2, sign: [X - 11 + .022, 2.82 + .15, Z - 5.21, 1, .12] }); light(X - 11, 3.6, Z - 4.9, [1, .7, .3], 1.5, 0, 0); for (const o of [8.6, 9.8, 11]) { prop('ticketM', X + o, Z - 7.4); solid(X + o, Z - 7.4, 1.05, .7, 2); light(X + o, 1.6, Z - 6.9, [.6, .85, 1], .7, 0, 0); }
       prop('boothA', X + 15, Z - 6.4); solid(X + 15, Z - 6.4, 1.1, 1.1, 2.6); light(X + 15, 2.6, Z - 5.7, [1, .9, .7], 1, 3, 0); prop('roundA', X - 6, Z + 5.2); solid(X - 6, Z + 5.2, 7, 5, .6); solid(X - 6, Z + 5.2, 5, 7, .6); solid(X - 6, Z + 5.2, .5, .5, 6); light(X - 6, 5.3, Z + 5.2, [1, .9, .65], 1.6, 0, 0);
       for (const [k, x, z, r] of [['caseA', -2.2, -3.2, .3], ['caseB', -3, -2.9, -.5], ['caseB', 20.2, -7.2, 1], ['umbA', 21.4, -7.3, 0], ['caseA', -9.2, 20.2, .2]]) prop(k, X + x, Z + z, r, z > 15 ? 1.05 : .15); for (let i = 0; i < 6; i++) { prop('bikeA', X - 22 + i * .85, Z - 5.6, .15 + (i % 3) * .06); } prop('catB', X - 8.7, Z + 6.6, 1, .72);
+      // Nine hand-painted paper lights per span, attached to the existing supports.
+      if (propGeo.festival) {
+        prop('festival', X, Z - 4.48, 0, 4.66);
+        for (let i = -4; i <= 4; ++i) {
+          const x = i * 1.32;
+          const tint = i % 2 ? [1, .71, .32] : [1, .19, .065];
+          light(X + x, 4.19 + .016 * (x*x - 36), Z - 4.16, tint, 1.1, i % 2 ? 0 : 4, 0);
+        }
+        for (const dx of [-18, -6, 6, 18]) prop('festival', X + dx, Z + 20.3, 0, 4.98);
+      }
       // platform and train
       g.box(X, .15, Z + 22, 60, .9, 8, { l: L.pave, us: 4 }); solid(X, Z + 22, 60, 8, .9); for (const s of [-1, 1]) { g.box(X + s * 26, .15, Z + 17.2, 4, .45, 1.6, { l: L.concrete }); solid(X + s * 26, Z + 17.2, 4, 1.6, .45); } for (let i = -2; i <= 2; i++) { g.box(X + i * 12, 1.05, Z + 22, .4, 4, .4, { c: C.red }); solid(X + i * 12, Z + 22, .4, .4, 5); light(X + i * 12, 4.6, Z + 20.5, [1, .85, .6], 2.4, 5, 0); } g.box(X, 5, Z + 22, 56, .3, 7, { l: L.metal, c: hex(0xb05a48), us: 4 });
       for (let i = -1; i <= 1; i++) { const a = X + i * 19.5; g.box(a, .9, Z + 28.2, 19, 3.2, 3, { c: hex(0xf0ead8), ao: .85 }); g.box(a, 1.5, Z + 28.2, 19.04, .5, 3.04, { c: hex(0x2c8a5c), ink: false }); for (let k = -3; k <= 3; k++) for (const s of [-1, 1]) g.box(a + k * 2.5, 2.3, Z + 28.2 + s * 1.52, 1.6, 1.1, .06, { c: hex(0xffe4a8), k: 3 }); g.box(a, 4.1, Z + 28.2, 18.6, .3, 2.6, { l: L.metal, c: hex(0x9aa0a4) }); g.box(a, .2, Z + 28.2, 17, .7, 2.2, { c: C.dark }); } solid(X, Z + 28.2, 59, 3, 5); spot('train', X + 4, Z + 23.5, 1.05); spot('start', X + 4, Z + 12);
