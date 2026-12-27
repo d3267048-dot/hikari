@@ -17,7 +17,7 @@ export function rng(seed) {
 export const hex = h => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255];
 export const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 // model geometry travels as deflated base64 in one json file: some hosts refuse raw binary files
-const PACK = 15389905; // bytes, written by pack.py for the progress bar
+const PACK = 15607947; // bytes, written by pack.py for the progress bar
 let pack; export const loadPack = onP => pack ??= (async () => {
   const res = await fetch('models/pack.json' + (window.VER || '')), rd = res.body?.getReader(); let j; if (rd) { const parts = []; let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; onP?.(Math.min(1, n / PACK)); } j = JSON.parse(await new Blob(parts).text()); } else j = await res.json();
   const out = {}; await Promise.all(Object.entries(j).map(async ([k, [len, b64]]) => { const z = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), q = new Uint8Array(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), a = new Uint8Array(len), w = len >> 2; for (let p = 0; p < 4; p++) for (let i = 0, o = p * w; i < w; i++) a[i * 4 + p] = q[o + i]; a.set(q.subarray(w * 4), w * 4); out[k] = a.buffer; })); return k => out[k];
