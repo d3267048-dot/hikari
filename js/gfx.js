@@ -11,7 +11,7 @@ const S = 512, TAU2 = Math.PI * 2;
 export const U = {
   uTime: { value: 0 }, uSun: { value: V3(0, 1, 0) }, uSunL: { value: V3(0, 0, 1) }, uAo: { value: null }, uSunCol: { value: V3(1, 1, 1) }, uSky: { value: V3() }, uGnd: { value: V3() },
   uFog: { value: V3() }, uGlow: { value: V3() }, uFogD: { value: .005 }, uNight: { value: 0 }, uTop: { value: V3() }, uHor: { value: V3() },
-  uShMap: { value: null }, uShMat: { value: new THREE.Matrix4() }, uShOn: { value: 0 }, uTex: { value: null }, uNoise: { value: null }, uCloud: { value: null }, uCl: { value: 0 }, uWet: { value: 1 }, uRain: { value: 0 }, uPw: { value: 1 }, uGust: { value: 0 }, uMoon: { value: 0 }, uStar: { value: new THREE.Vector4(0, 0, 0, -1) }, uWarm: { value: new THREE.Vector4(0, -99, 0, 1) }, uHt: { value: null }, uMk: { value: null }, uShS: { value: 1024 }, uMe: { value: V3(0, -99, 0) }, uRf: { value: null }, uRm: { value: new THREE.Matrix4() }, uRo: { value: 0 },
+  uShMap: { value: null }, uShMat: { value: new THREE.Matrix4() }, uShOn: { value: 0 }, uTex: { value: null }, uNoise: { value: null }, uCloud: { value: null }, uCl: { value: 0 }, uWet: { value: 1 }, uRain: { value: 0 }, uPw: { value: 1 }, uGust: { value: 0 }, uMoon: { value: 0 }, uStar: { value: new THREE.Vector4(0, 0, 0, -1) }, uWarm: { value: new THREE.Vector4(0, -99, 0, 1) }, uHt: { value: null }, uMk: { value: null }, uShS: { value: 1024 }, uMe: { value: V3(0, -99, 0) }, uBd: { value: new THREE.Vector4(0, 0, 0, 0) }, uRf: { value: null }, uRm: { value: new THREE.Matrix4() }, uRo: { value: 0 },
 };
 
 export const COMMON = /* glsl */`
@@ -34,7 +34,24 @@ vec3 warm(vec3 w){ float d=length((w-uWarm.xyz)*vec3(1.,1.25,1.)); return vec3(1
 vec3 cityTint(vec3 w){ vec3 a=vec3(1.,.55,.25),b=vec3(1.,.25,.55),c=vec3(.25,.65,1.); float x=sin(w.x*.031+w.z*.017)*.5+.5,y=sin(w.z*.037-w.x*.011+2.)*.5+.5; return mix(mix(a,b,x*.7),c,y*.55);}
 `;
 
-export const std = (o) => new THREE.ShaderMaterial(o);
+// Streets that bend and climb. The city is laid out on straight lines for the game itself; only the picture is curved:
+// nothing changes next to the camera, and the further a street runs, the more it turns and rises.
+const BA = 11, BK = .0182, HA = 3.3, HX = .0236, HZ = .0205, REACH = 230;
+const BEND = `uniform vec4 uBd; float hill(vec2 p){ float e=max(abs(p.x),abs(p.y)); return uBd.w*${HA.toFixed(2)}*sin(p.x*${HX}+.7)*sin(p.y*${HZ}+1.1)*smoothstep(10.,52.,abs(p.y-120.))*smoothstep(48.,105.,length(p-vec2(0.,-165.)))*(1.-smoothstep(296.,362.,e)); }
+  vec2 bow(vec2 p){ return ${BA.toFixed(2)}*vec2(sin(p.y*${BK}+1.3),sin(p.x*${BK}*.9+.5)); } vec2 bowd(vec2 p){ return ${BA.toFixed(2)}*${BK}*vec2(cos(p.y*${BK}+1.3),.9*cos(p.x*${BK}*.9+.5)); }
+  vec2 far(vec2 q){ return q*min(1.,${REACH.toFixed(1)}/max(length(q),1.)); }
+  vec4 bend(vec4 w){ if(uBd.z<.001)return w; vec2 c=uBd.xy,q=far(w.xz-c),p=c+q; w.y+=hill(p)-hill(c); w.xz+=uBd.z*(bow(p)-bow(c)-bowd(c)*q.yx); return w; }
+  vec4 bendAt(vec4 w,vec2 o){ if(uBd.z<.001)return w; vec2 c=uBd.xy,q=far(o-c),p=c+q,g=uBd.z*(bowd(p)-bowd(c)),d=uBd.z*(bow(p)-bow(c)-bowd(c)*q.yx); w.y+=hill(c+far(w.xz-c))-hill(c); float a=(g.x-g.y)*.5,s=sin(a),k=cos(a); vec2 l=w.xz-o; w.xz=o+d+vec2(k*l.x+s*l.y,k*l.y-s*l.x); return w; }
+  #ifdef USE_INSTANCING
+  #define BW(w) bendAt(w,(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xz)
+  #else
+  #define BW(w) bend(w)
+  #endif
+  `;
+export const curved = s => /cameraPosition,1\.\)/.test(s) || !/viewMatrix\*/.test(s) ? s : BEND + s.replace(/projectionMatrix\*viewMatrix\*([^;]+);/g, 'projectionMatrix*viewMatrix*BW($1);').replace('viewMatrix*vec4(instanceMatrix[3].xyz,1.)', 'viewMatrix*bend(vec4(instanceMatrix[3].xyz,1.))');
+export const std = (o) => { o.vertexShader = curved(o.vertexShader); return new THREE.ShaderMaterial(o); };
+const bow = (x, z) => [BA * Math.sin(z * BK + 1.3), BA * Math.sin(x * BK * .9 + .5)], bowd = (x, z) => [BA * BK * Math.cos(z * BK + 1.3), BA * BK * .9 * Math.cos(x * BK * .9 + .5)], hill = (x, z) => HA * Math.sin(x * HX + .7) * Math.sin(z * HZ + 1.1) * smooth(10, 52, Math.abs(z - 120)) * smooth(48, 105, Math.hypot(x, z + 165)) * (1 - smooth(296, 362, Math.max(Math.abs(x), Math.abs(z))));
+export function bendPoint(v) { const { x: X, y: Z, z: s, w: h } = U.uBd.value; if (!s) return v; let q = v.x - X, r = v.z - Z; const k = Math.min(1, REACH / Math.max(1, Math.hypot(q, r))); q *= k; r *= k; const a = bow(X + q, Z + r), b = bow(X, Z), d = bowd(X, Z); v.y += (hill(X + q, Z + r) - hill(X, Z)) * h; v.x += s * (a[0] - b[0] - d[0] * r); v.z += s * (a[1] - b[1] - d[1] * q); return v; }
 
 export function worldMaterial() {
   return std({

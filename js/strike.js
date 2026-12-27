@@ -1,11 +1,13 @@
 // Hand-drawn looking fight effects: sword arcs, impact stars, dust. All cut out with hard edges, no soft glow.
 import * as THREE from 'three';
-import { U, V3, carMaterial } from './gfx.js';
+import { U, V3, carMaterial, std } from './gfx.js';
 import { painted } from './props.js';
 
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), S = V3(), P = V3(), E = new THREE.Euler();
-const mesh = (scene, g, n, vs, fs) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), c = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); g.setAttribute('iA', a); g.setAttribute('iC', c); const m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: vs, fragmentShader: fs }), n); m.frustumCulled = false; m.count = 0; m.renderOrder = 5; scene.add(m); return { m, a, c, n, l: [] }; };
+const mesh = (scene, g, n, vs, fs) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), c = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); g.setAttribute('iA', a); g.setAttribute('iC', c); const m = new THREE.InstancedMesh(g, std({ uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: vs, fragmentShader: fs }), n); m.frustumCulled = false; m.count = 0; m.renderOrder = 5; scene.add(m); return { m, a, c, n, l: [] }; };
 const FZ = V3(0, 0, 1), HEAD = `varying vec2 vU; varying vec4 vA; varying vec3 vC; uniform sampler2D uNoise;`;
+// trail of each blow: lean, mirrored, pitch, size, seconds. 0-3 Demid, 4 the strong blow, 5-8 David
+const ARC = [[.34, 0, -.12, 1, .25], [-.40, 1, -.12, 1, .25], [.06, 0, -.05, 1.12, .32], [1.45, 0, 0, 1.12, .36], [.12, 0, -.05, 1.22, .36], [.98, 0, -.05, 1.02, .27], [-1.02, 1, -.05, 1.02, .27], [-.10, 1, .05, .78, .24], [.05, 0, -.10, 1.28, .38]];
 export class Strikes {
   constructor(scene) {
     this.scene = scene; this.ar = [];
@@ -22,12 +24,12 @@ export class Strikes {
   fly(dt, glow, views, wall, hit) { if (!this.am) return; let n = 0; this.ar = this.ar.filter(a => { a.t += dt; if (a.t > (a.stuck ? 5 : 2.2)) return false; if (!a.stuck) for (let i = 0; i < 3; i++) { const h = dt / 3; a.x += a.vx * h; a.y += a.vy * h; a.z += a.vz * h; a.vy -= 4 * h; for (const v of views.values()) if (v.st !== 'die' && Math.hypot(v.x - a.x, v.z - a.z) < .62 * v.a.scale && a.y > v.y && a.y < v.y + 2 * v.a.scale) { if (a.mine) hit(v, a.x, a.y, a.z); return false; } if (wall(a.x, a.y, a.z)) { a.stuck = 1; a.t = 0; break; } } return true; }); for (const a of this.ar) { if (!a.stuck) for (let i = 0; i < 5; i++) glow.add(a.x - a.vx * i * .007, a.y - a.vy * i * .007, a.z - a.vz * i * .007, .45, .85, 1, .07 * (1 - i / 6), 3); Q.setFromUnitVectors(FZ, P.set(a.vx, a.vy, a.vz).normalize()); M.compose(P.set(a.x, a.y, a.z), Q, S.setScalar(1.15)); for (const m of this.am) m.setMatrixAt(n, M); n++; } for (const m of this.am) { m.count = n; m.instanceMatrix.needsUpdate = true; } }
   push(k, o) { const l = this[k].l; if (l.length >= this[k].n) l.shift(); l.push({ t: 0, ...o }); }
   // n: 0 and 1 are flat swings from either side, 2 comes down from above
-  slash(f, n, c, big = 1) { this.push('s', { f, n: n % 3, c, L: n % 3 === 2 ? .34 : .27, big, q: Math.random() }); }
+  slash(f, n, c, big = 1) { if (n === 7) return; /* a kick */ const [tilt, flip, pitch, size, L] = ARC[n] || ARC[0]; this.push('s', { f, tilt, flip, pitch, c, L, big: big * size, q: Math.random() }); if (n === 2) this.push('s', { f, tilt: tilt - .2, flip, pitch, c, L: L * 1.15, big: big * size * .82, q: Math.random() }); }
   star(x, y, z, s, c = [1, .35, .12]) { this.push('b', { x, y, z, s, c, L: .24, q: Math.random() * 6 }); }
   dust(x, y, z, s = .5, n = 1, c = [.80, .70, .56]) { s *= n > 1 ? .46 : .3; for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = n > 1 ? 1.6 : .3; this.push('d', { x: x + Math.cos(a) * .15, y: y + s * .35, z: z + Math.sin(a) * .15, vx: Math.cos(a) * v, vz: Math.sin(a) * v, s: s * (.7 + Math.random() * .6), c, L: .5 + Math.random() * .25, q: Math.random() * 6 }); } }
   update(dt) {
     for (const k of ['s', 'b', 'd']) { const o = this[k]; let n = 0; o.l = o.l.filter(e => (e.t += dt / e.L) < 1); for (const e of o.l) {
-      if (k === 's') { const f = e.f; E.set(e.n === 2 ? 0 : -.12, f.r, 0, 'YXZ'); Q.setFromEuler(E); E.set(0, 0, e.n === 2 ? 1.45 : e.n ? -.42 : .38); Q2.setFromEuler(E); Q.multiply(Q2); S.setScalar(.95 * e.big); if (e.n === 1) S.x *= -1; P.set(f.x + Math.sin(f.r) * .15, f.y + 1.08 * (f.a?.scale || 1), f.z + Math.cos(f.r) * .15); M.compose(P, Q, S); o.a.setXYZW(n, e.t, e.q, 0, 0); }
+      if (k === 's') { const f = e.f; E.set(e.pitch, f.r, 0, 'YXZ'); Q.setFromEuler(E); E.set(0, 0, e.tilt); Q2.setFromEuler(E); Q.multiply(Q2); S.setScalar(.95 * e.big); if (e.flip) S.x *= -1; P.set(f.x + Math.sin(f.r) * .15, f.y + 1.08 * (f.a?.scale || 1), f.z + Math.cos(f.r) * .15); M.compose(P, Q, S); o.a.setXYZW(n, e.t, e.q, 0, 0); }
       else if (k === 'b') { M.makeScale(e.s, e.s, e.s).setPosition(e.x, e.y, e.z); o.a.setXYZW(n, e.t, e.q, 0, .6); }
       else { e.x += e.vx * dt * (1 - e.t); e.z += e.vz * dt * (1 - e.t); e.y += dt * .35; const s = e.s * (.55 + .75 * Math.sqrt(e.t)); M.makeScale(s, s, s).setPosition(e.x, e.y, e.z); o.a.setXYZW(n, e.t, e.q, e.q * .37, 0); }
       o.m.setMatrixAt(n, M); o.c.setXYZ(n++, ...e.c); } o.m.count = n; if (n) { o.m.instanceMatrix.needsUpdate = o.a.needsUpdate = o.c.needsUpdate = true; } }

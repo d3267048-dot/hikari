@@ -1,7 +1,7 @@
 // Reiko: the energy of light, and what the heroes do with it. The caster counts his own hits; the friend only sees the picture.
 import * as THREE from 'three';
 import { clamp, lerp, damp, dist2, angDiff, smooth, TAU } from './util.js';
-import { U, V3 } from './gfx.js';
+import { U, V3, std } from './gfx.js';
 import { Actor } from './chars.js';
 
 // q: story step after which the ability opens
@@ -20,7 +20,7 @@ const FX = `uniform sampler2D uNoise; uniform float uTime,uT,uS; uniform vec3 uA
 export class Powers {
   constructor(scene, X) {
     this.X = X; this.scene = scene; this.cd = {}; this.fl = []; this.seals = []; this.beams = []; this.gh = []; this.wait = []; this.imp = 0; this.tone = 0; this.still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const mat = (vs, fs, add) => new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime, uNoise: U.uNoise, uT: { value: 0 }, uS: { value: 0 }, uA: { value: V3(1, 1, 1) }, uB: { value: V3(1, 1, 1) }, uW: { value: 1 }, uH: { value: 1 } }, vertexShader: vs, fragmentShader: FX + fs, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
+    const mat = (vs, fs, add) => std({ uniforms: { uBd: U.uBd, uTime: U.uTime, uNoise: U.uNoise, uT: { value: 0 }, uS: { value: 0 }, uA: { value: V3(1, 1, 1) }, uB: { value: V3(1, 1, 1) }, uW: { value: 1 }, uH: { value: 1 } }, vertexShader: vs, fragmentShader: FX + fs, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
     const mesh = (g, vs, fs, add, o = 6) => { const m = new THREE.Mesh(g, mat(vs, fs, add)); m.frustumCulled = false; m.renderOrder = o; scene.add(m); return m; };
     const flat = `varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }`, plane = new THREE.PlaneGeometry(2, 2);
     // a flying crescent, standing on its edge a little tilted
