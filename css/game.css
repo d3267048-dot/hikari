@@ -110,3 +110,5 @@ body.photo #hud,body.photo #pops{display:none}#photo{position:fixed;inset:0;z-in
 #map button:hover{filter:brightness(1.25)}
 @media(max-width:740px){#map .mtop p{display:none}#map .mtop h2{display:block;font-size:23px}#map .mtop{justify-content:space-between}#map .mbot{flex-wrap:wrap;gap:5px}#map .cols5{gap:4px}#map .cols5 button{width:32px;height:32px}#map button:not(.cols5 button){font-size:13px;padding:6px 9px;min-width:36px}}
 #map .mtop,#map .mbot{z-index:2}#map .mtop button,#map .mbot button{pointer-events:auto}
+
+#cutc{position:fixed;inset:0;width:100%;height:100%;z-index:6;pointer-events:none}#cutc[hidden]{display:none}
