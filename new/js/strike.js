@@ -24,7 +24,7 @@ export class Strikes {
   // n: 0 and 1 are flat swings from either side, 2 comes down from above
   slash(f, n, c, big = 1) { this.push('s', { f, n: n % 3, c, L: n % 3 === 2 ? .34 : .27, big, q: Math.random() }); }
   star(x, y, z, s, c = [1, .35, .12]) { this.push('b', { x, y, z, s, c, L: .24, q: Math.random() * 6 }); }
-  dust(x, y, z, s = .5, n = 1, c = [.93, .88, .80]) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = n > 1 ? 1.6 : .3; this.push('d', { x: x + Math.cos(a) * .15, y: y + s * .35, z: z + Math.sin(a) * .15, vx: Math.cos(a) * v, vz: Math.sin(a) * v, s: s * (.7 + Math.random() * .6), c, L: .5 + Math.random() * .25, q: Math.random() * 6 }); } }
+  dust(x, y, z, s = .5, n = 1, c = [.80, .70, .56]) { s *= n > 1 ? .8 : .5; for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = n > 1 ? 1.6 : .3; this.push('d', { x: x + Math.cos(a) * .15, y: y + s * .35, z: z + Math.sin(a) * .15, vx: Math.cos(a) * v, vz: Math.sin(a) * v, s: s * (.7 + Math.random() * .6), c, L: .5 + Math.random() * .25, q: Math.random() * 6 }); } }
   update(dt) {
     for (const k of ['s', 'b', 'd']) { const o = this[k]; let n = 0; o.l = o.l.filter(e => (e.t += dt / e.L) < 1); for (const e of o.l) {
       if (k === 's') { const f = e.f; E.set(e.n === 2 ? 0 : -.12, f.r, 0, 'YXZ'); Q.setFromEuler(E); E.set(0, 0, e.n === 2 ? 1.45 : e.n ? -.42 : .38); Q2.setFromEuler(E); Q.multiply(Q2); S.setScalar(.95 * e.big); if (e.n === 1) S.x *= -1; P.set(f.x + Math.sin(f.r) * .15, f.y + 1.08 * (f.a?.scale || 1), f.z + Math.cos(f.r) * .15); M.compose(P, Q, S); o.a.setXYZW(n, e.t, e.q, 0, 0); }
