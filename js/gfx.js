@@ -78,6 +78,10 @@ export function worldMaterial() {
     uniforms: U, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
     vertexShader: `attribute vec3 color; attribute vec2 aL; uniform float uTime; varying vec3 vC,vN,vW; varying vec2 vU; varying float vL,vK;
       void main(){ vC=color; vN=normal; vU=uv; vL=aL.x; vK=aL.y; vW=position;
+        if(aL.y>=7. && aL.y<=9.){
+          float swing=sin(uTime*2.1+dot(position.xz,vec2(1.6,1.3))-uv.y*3.);
+          vW+=abs(normal)*(aL.y==7.?.04:.1)*swing*(1.-uv.y);
+        }
         if(aL.y==6.) {
           float t=uTime*2.4+position.x*1.73-uv.y*4.;
           vW.z+=.075*(1.-uv.y)*sin(t);
@@ -103,6 +107,28 @@ export function worldMaterial() {
         }
         float low=exp(-max(vW.y,0.)*.13); vec3 ct=cityTint(vW);
         c+=b*ct*uNight*(.55*low+.04)*(k==2.?.32:n.y>.8?.6:1.);
+        if(k>=7. && k<=9.){
+          vec2 p=(vU-.5)*vec2(1.,k==7.?.93:(k==9.?1.12:2.83));
+          float ink,aa=clamp(fwidth(p.x)+fwidth(p.y),.006,.05)*.54;
+          if(k==7.){
+            // Shallow bowl, foot and three curls of steam.
+            float bowl=max(length(p*vec2(1.,1.3))-.269,p.y+.038);
+            float foot=max(abs(p.x)-.115,abs(p.y+.239)-.018);
+            float curl=p.x+.021*sin(p.y*30.);
+            float steam=max(abs(p.y-.145)-.091,min(abs(curl),abs(abs(curl)-.104))-.018);
+            ink=min(min(bowl,foot),min(steam,max(abs(p.y-.006)-.016,abs(p.x)-.304)));
+          }else{
+            p.y-=k==9.?.043:.39;
+            float r=length(p), petal=cos(5.*atan(p.x,p.y+.0001));
+            ink=min(max(r-.255-.069*petal,.083-r),r-.046);
+            ink=min(ink,abs(r-.367)-.014);
+            ink=min(ink,max(abs(p.x)-.32,abs(abs(p.x)*.56+p.y+.92)-.044));
+          }
+          float hem=min(abs(vU.y-.092),abs(vU.y-.952))-.014;
+          float printMask=1.-smoothstep(-aa,aa,min(ink,hem));
+          vec3 dye=mix(vC,vec3(1.,.89,.64),printMask);
+          c=dye*(.92+.08*cos(12.*vU.x+vU.y))*(vec3(.94,.89,.92)*(1.-uNight*.54)+uSunCol*lit*.43);
+        }
         if(k==6.){
           // Hikari station mark: a sunrise above two folded ridges.
           vec2 p=(vU-vec2(.5,.62))*vec2(1.,2.42);

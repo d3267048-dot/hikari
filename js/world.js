@@ -201,7 +201,26 @@ export function buildWorld(scene, renderer, kit, onStep) {
   const dress = (k, x, z, f, neon) => { const q = kit[k]; if (q.pal) { const [nx, nz] = FN[f], X = x + nx * (q.fd / 2 + 1), Z = z + nz * (q.fd / 2 + 1); light(X, 2.6, Z, [1, .72, .42], 1.4, 5.5, .5); if (k === 'brickA') for (const o of [-3.9, 3.9]) light(X + nz * o, 2.2, Z - nx * o, [1, .74, .42], 2.2, 5, .6); return; } backside(q, x, z, f); const [nx, nz] = FN[f], X = x + nx * q.fd / 2, Z = z + nz * q.fd / 2, w = q.fw, top = q.h - 3.5; const at = o => [X + nz * o * w, Z - nx * o * w]; light(X + nx * 1.4, 2.4, Z + nz * 1.4, [1, .72, .42], 1.4, 5.5, .5); if (!neon) return; for (const o of top > 14 ? [-.45, 0, .45] : [-.45, .45]) if (R() < neon) { const h = Math.min(top - 4.6, 3.6 + R() * 3.4), [a, b] = at(o); if (h > 2.4) bladeSign(a, 4.5 + R(), b, f, h / 4, h, R.pick(SIGN.v)); if (top > 17 && R() < .6) bladeSign(a, 13.5, b, f, 1.35, 5.4, R.pick(SIGN.v)); } if (R() < neon * .7) { const [a, b] = at(0), l = Math.min(w * .62, 7); wallSign(a, 4.35, b, f, l, l / 4, R.pick(SIGN.h)); } if (top > 14 && R() < neon * .5) { const [a, b] = at(.05), l = Math.min(w * .8, 10); wallSign(a, top - l / 2, b, f, l, l / 2, R.pick(SIGN.b)); } };
   const flowers = (x, z, y = .15, n = 5) => { for (let k = 0; k < n; k++) { const a = R() * TAU, d = R() * .75; lv.tuft(R, x + Math.cos(a) * d, y, z + Math.sin(a) * d, .62, .42 + R() * .14, TL.flower); lv.tuft(R, x + Math.cos(a + 2) * d, y, z + Math.sin(a + 2) * d, .7, .34, TL.grass, C.green[1]); } };
   let zone = 'neon'; const lamp = (x, z, f) => { const [nx, nz] = FN[f], old = zone === 'old' || zone === 'park' || zone === 'home'; if (old) { prop('lampB', x, z, Math.atan2(-nz, nx)); const a = x + nx * .93, b = z + nz * .93; light(a, 2.95, b, [1, .76, .42], 2.4, 7.5, .7); light(x, 3.25, z, [1, .76, .42], 1.5, 0, 0); } else { prop('lampA', x, z, (x * 3 + z) % 6); light(x, 3.5, z, [1, .80, .48], 3.0, 8.5, .8); } solid(x, z, .5, .5, 4); };
-  const banner = (x, z, f, col) => { const [nx, nz] = FN[f]; g.box(x + nx * .55, 2.6, z + nz * .55, nx ? .75 : .05, 2.3, nz ? .75 : .05, { c: col }); g.ball(x + nx * .55, 3.3, z + nz * .55, .19, { c: C.white, seg: 6 }); g.box(x + nx * .4, 4.9, z + nz * .4, nx ? 1.1 : .06, .06, nz ? 1.1 : .06, { c: C.dark, ink: false }); };
+  // A cloth panel, with UVs fixed to its top rail on either side.
+  const cloth = (x,z,f,y,w,h,col,kind) => {
+    const [nx,nz]=FN[f], rows=kind===8?6:3;
+    const point=([u,v])=>{
+      const d=.027*Math.sin(12*u+v), o=(u-.5)*w;
+      const hem=kind===7?-.045:.14;
+      return [x+nx*d+nz*o,y-h*(1-v)+hem*Math.sin(Math.PI*u)*(1-v)**4,z+nz*d-nx*o];
+    };
+    for(let i=0;i<5;i++) for(let j=0;j<rows;j++){
+      const uv=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]].map(([a,b])=>[a/5,b/rows]);
+      g.quad(...uv.map(point),[nx,0,nz],uv,col,L.plain,kind);
+      if(kind!==7)g.quad(...uv.reverse().map(point),[-nx,0,-nz],uv,col,L.plain,kind);
+    }
+  };
+  const banner = (x,z,f,col) => {
+    const [nx,nz]=FN[f];
+    g.box(x+nx*.52,4.9,z+nz*.52,nx?1.25:.065,.075,nz?1.25:.065,{c:C.dark,ink:false});
+    g.box(x+nx*1.13,4.87,z+nz*1.13,.13,.135,.13,{c:hex(0xf6bb52)});
+    cloth(x+nx*.63,z+nz*.63,(f+1)%4,4.92,.84,2.38,col,8);
+  };
   const pole = (x, z) => { const c = hex(0x9a6a44); g.cyl(x, 0, z, .17, 9, { l: L.wood, c, seg: 7, r2: .13 }); g.box(x, 8.2, z, 2.4, .14, .14, { c }); g.box(x, 7.5, z, 1.8, .12, .12, { c }); g.cyl(x + .5, 6.1, z + .1, .33, 1, { l: L.wood, c: hex(0xb08458), seg: 8 }); g.cyl(x - .45, 6.3, z + .1, .28, .8, { l: L.wood, c: hex(0xa87c50), seg: 8 }); solid(x, z, .4, .4, 9); };
   const wire = (x0, y0, z0, x1, y1, z1, sag = 1) => { for (let i = 0; i < 6; i++) { const f = t => [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t - sag * 4 * t * (1 - t), z0 + (z1 - z0) * t]; wires.push(...f(i / 6), ...f((i + 1) / 6)); } };
   const vending = (x, z, f) => { const [nx, nz] = FN[f], c = R.pick([hex(0xd83a3a), hex(0x3a78d8), hex(0xe8e4dc), hex(0x2aa87a)]); g.box(x, .15, z, nx ? .8 : 1.1, 1.95, nx ? 1.1 : .8, { c }); const X = x + nx * .42, Z = z + nz * .42; g.box(X, .95, Z, nx ? .05 : .92, 1, nx ? .92 : .05, { c: hex(0xdff4ff), k: 3, ink: false }); for (let a = 0; a < 3; a++) for (let b = 0; b < 5; b++) { const o = (b - 2) * .17; g.box(X + nx * .03 + (nx ? 0 : o), 1.05 + a * .3, Z + nz * .03 + (nz ? 0 : o), .1, .19, .1, { c: R.pick([hex(0xe84a3a), hex(0xf0b030), hex(0x3a9a5a), hex(0x3a68c8), hex(0xf4f0e4)]), k: 3, ink: false }); } light(X + nx * .5, 1.4, Z + nz * .5, [.6, .85, 1], 2.2, 3, .5); solid(x, z, nx ? .8 : 1.1, nx ? 1.1 : .8, 2.1); loot.push({ x: X + nx * .7, z: Z + nz * .7, y: .15, k: 'vend' }); };
@@ -438,6 +457,24 @@ export function buildWorld(scene, renderer, kit, onStep) {
       alley(X-2.0,Z+.14,1); alley(X+10.45,Z+5.52,-1);
       // Ume's noodle shop, open towards the square
       { const r = -Math.PI / 2, rx = X + 21, rz = Z + 3; prop('ramenA', rx, rz, r, .15); solid(rx + 1.1, rz + .55, .95, 6.7, 1.15); solid(rx + 2.4, rz, 4.4, 7.8, 4.4); for (const s of [-1, 1]) solid(rx - .7, rz + s * 3.8, 7.6, .3, 4); solid(rx, rz, 9, 7.8, .5, 6.2); for (let i = 0; i < 5; i++) solid(rx - 1.98, rz - 2.9 + i * 1.12, .34, .34, .8, .2);
+        // Noren, brass rail and timber screens around Ume's open counter.
+        const cedar=hex(0x803f2b), gold=hex(0xf0b654);
+        g.box(rx-4.71,3.065,rz,.085,.075,7.96,{c:gold});
+        for(let i=0;i<8;i++){
+          const red=(i%4===1||i%4===2)?0xd44028:0xa8252a;
+          cloth(rx-4.72,rz+(i-3.5)*.94,3,3.08,.89,.83,hex(red),7);
+        }
+        for(const s of [-1,1]){
+          const z=rz+s*3.85;
+          for(const y of [.31,.56,2.83,3.18])g.box(rx-4.45,y,z,.48,.085,.49,{c:gold});
+          for(const t of [-1,1])g.beam([rx-4.46,2.87,z],[rx-4.46,3.63,z+t*.69],.115,cedar);
+          const mid=rz+s*3.24;
+          solid(rx-4.30,mid,.23,.84,2.18);
+          g.box(rx-4.25,.22,mid,.14,1.96,.84,{c:cedar});
+          g.box(rx-4.34,.38,mid,.05,1.66,.72,{c:hex(0xffbd61),k:3});
+          for(let i=-2;i<=2;i++)g.box(rx-4.38,.32,mid+i*.18,.046,1.78,.034,{c:cedar,ink:false});
+          for(let i=0;i<=6;i++)g.box(rx-4.39,.35+i*.28,mid,.052,.045,.8,{c:cedar,ink:false});
+        }
         for (const o of [-3.1, -1.05, 1.05, 3.1]) light(rx - 5.1, 3.1, rz + o, [1, .42, .22], 1.3, 3.4, .5); for (const o of [-2.4, 0, 2.4]) light(rx - 1.1, 2.9, rz + o, [1, .78, .45], 1.7, 3.6, 0); light(rx + 2, 2.6, rz - 1, [1, .72, .4], 2.4, 0, 0); wallSign(rx - 5.0, 4.35, rz, 3, 4.6, 1.15, SIGN.h[0]); prop('catA', rx - 1.0, rz + 3.0, 2.2, 1.46); spot('ume', rx + .1, rz + .2, .56, -1.57); spot('seat', rx - 1.98, rz - .66, .2, 1.57); spot('ramen', rx - 1.2, rz, 1.5); }
       spot('shelter', X + 11, Z + 3); vending(X + 17.2, Z - 7.3, 0); vending(X + 18.5, Z - 7.3, 0); vending(X - 24, Z - 7.3, 0); crate(X + 24, Z + 10); crate(X - 20, Z + 21.5, 1.05); bin(X + 13.2, Z - 7); bench(X - 13, Z + 4); bench(X - 17, Z + 4); bench(X - 13, Z + 12); lamp(X + 12.5, Z + 9.5, 3); lamp(X - 14, Z + 8, 0); tree(X - 24, Z + 6, 1.2, 'pink'); tree(X - 24, Z + 14, 1, 'pink'); bush(X - 24, Z + 10, 1.2);
     },
@@ -543,7 +580,19 @@ export function buildWorld(scene, renderer, kit, onStep) {
     else for (const s of [-1, 1]) lamp(X + s * 31, Z + s * 12, s > 0 ? 1 : 3);
     if (D === 'neon' || D === 'station' || D === 'apart') for (const o of [-9, 17]) for (const s of [-1, 1]) if (key !== '4,2' && R() < .55) { g.box(X + o, .15, Z + s * 30.4, 1.7, .35, 1.7, { l: L.stone, us: 2 }); tree(X + o, Z + s * 30.4, .85, R.pick(D === 'neon' ? ['green', 'pink', 'green'] : ['green', 'pink', 'deep', 'green']), .3); }
     if (D === 'neon' && !special[key]) for (const s of [-1, 1]) { if (R() < .8) vending(X + s * 28.6, Z + R.range(-1.2, 1.2), s > 0 ? 1 : 3); }
-    if (old) { for (const s of [-1, 1]) { for (let k = 0; k < 2; k++) if (R() < .7) bush(X + R.range(-26, 26), Z + s * 28.8, .9); const y = 4.6; wire(X - 20, y + .4, Z + s * 31, X + 8, y + .4, Z + s * 31, .5); for (let k = 0; k < 9; k++) { const t = (k + .5) / 9, x = X - 20 + 28 * t, yy = y + .4 - .5 * 4 * t * (1 - t); g.quad([x - .5, yy - .9, Z + s * 31], [x + .5, yy - .9, Z + s * 31], [x + .55, yy, Z + s * 31], [x - .55, yy, Z + s * 31], [0, 0, 1], [[0, 0], [1, 0], [1, 1], [0, 1]], [hex(0x3f8a4c), hex(0x3f8a4c), hex(0xffc83c), hex(0xffc83c)], L.plain); g.quad([x + .5, yy - .9, Z + s * 31], [x - .5, yy - .9, Z + s * 31], [x - .55, yy, Z + s * 31], [x + .55, yy, Z + s * 31], [0, 0, -1], [[0, 0], [1, 0], [1, 1], [0, 1]], [hex(0x3f8a4c), hex(0x3f8a4c), hex(0xffc83c), hex(0xffc83c)], L.plain); } } vending(X + 28.6, Z + 1, 1); }
+    if (old) { for (const s of [-1, 1]) { for (let k = 0; k < 2; k++) if (R() < .7) bush(X + R.range(-26, 26), Z + s * 28.8, .9);
+        const z=Z+s*31, ropeY=t=>5.-2*t*(1-t), dyer=[0x225897,0xc63729,0x187469];
+        for(const u of [-20,8]){
+          g.cyl(X+u,.15,z,.092,5.04,{c:hex(0x673832),seg:6});
+          g.cyl(X+u,5.07,z,.125,.12,{c:hex(0xffb848),seg:6});
+          solid(X+u,z,.22,.22,5.2);
+        }
+        for(let k=0;k<9;k++){
+          const t=k/9, end=(k+1)/9;
+          g.beam([X-20+28*t,ropeY(t),z],[X-20+28*end,ropeY(end),z],.045,hex(0x59342a));
+          cloth(X-20+28*(t+end)/2,z,0,ropeY((t+end)/2),1.12,1.25,hex(dyer[k%3]),9);
+        }
+      } vending(X + 28.6, Z + 1, 1); }
     if (old || D === 'home' || D === 'apart') { for (const a of [-31.3]) { pole(X + a, Z + 28); pole(X + a, Z - 4); for (const h of [8.3, 7.6]) for (const o of [-.9, .9]) { wire(X + a + o, h, Z + 28, X + a + o, h, Z - 4, .7); if (j < N - 1 && ['old', 'home', 'apart'].includes(district(i, j + 1))) wire(X + a + o, h, Z + 28, X + a + o, h, Z + 76, 1); } wire(X + a, 8.2, Z - 4, X - 20, 7, Z - 12, .5); } }
     if (D !== 'park' && !(i === 6 && j >= 3 && j <= 5) && R() < .5) parked.push({ x: wx + 6.3, z: Z + R.range(-18, 18), r: Math.PI }); if (!isCanal(i, j) && D !== 'park' && R() < .5) parked.push({ x: X + R.range(-18, 18), z: nz - 6.3, r: Math.PI / 2 });
 
