@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { rng, clamp, lerp, smooth, hex } from './util.js';
 
-import { packs, packed, packedArray } from './bc.js';
+import { packs, packed, layers } from './bc.js';
 export const jobs = []; // pictures still being packed; the game waits for them before the first frame
 export const L = {}; // texture-array layer ids, filled by makeTextures
 export const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -360,7 +360,7 @@ export function makeTextures(renderer, onStep) {
   const g = mk(), m = mk(), R = rng(77);
   // 10 ground layers, 8 facades, 4 storefronts, 3 construction materials.
   // Pack each canvas immediately instead of retaining two full RGBA copies per layer.
-  const n = 10 + 8 + 4 + 3, data = new Uint8Array(SZ * SZ * 4 * n);
+  const n = 10 + 8 + 4 + 3, LY = packs(renderer) && layers(SZ, SZ, { alpha: 1, repeat: 1, aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()) }); let data = LY ? null : new Uint8Array(SZ * SZ * 4 * n);
   let idx = 0;
   const css = (c, a = 1) => `rgba(${c >> 16 & 255},${c >> 8 & 255},${c & 255},${a})`;
   const wrapDo = f => { for (const ox of [0, -S]) for (const oy of [0, -S]) { g.save(); g.translate(ox, oy); f(); g.restore(); } };
@@ -373,12 +373,13 @@ export function makeTextures(renderer, onStep) {
   const push = name => {
     const a = g.getImageData(0, 0, SZ, SZ).data;
     const b = m.getImageData(0, 0, SZ, SZ).data;
-    const layer = L[name] = idx++;
+    let layer = L[name] = idx++; if (LY) { data = new Uint8Array(SZ * SZ * 4); layer = 0; }
     for (let y = 0; y < SZ; y++) {
       const src = y * SZ * 4, dst = ((layer + 1) * SZ - 1 - y) * SZ * 4;
       data.set(a.subarray(src, src + SZ * 4), dst);
       for (let x = 0; x < SZ * 4; x += 4) data[dst + x + 3] = b[src + x];
     }
+    if (LY) { LY.add(data); data = null; }
     onStep?.(name);
   };
 
@@ -457,7 +458,7 @@ base(0xbcae98, 160, .07); for (let i = 0; i < 26; i++) { const x = R() * S, w = 
 
   if (idx !== n) throw new Error('Texture layer count mismatch: ' + idx);
   g.canvas.width = m.canvas.width = 0;
-  if (packs(renderer)) { U.uTex.value = null; jobs.push(packedArray(data, SZ, SZ, n, { alpha: 1, repeat: 1, aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()) }).then(t => { U.uTex.value = t; })); }
+  if (LY) { U.uTex.value = null; jobs.push(LY.done().then(t => { U.uTex.value = t; })); }
   else {
   const t = new THREE.DataArrayTexture(data, SZ, SZ, n); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; U.uTex.value = t; }
 
