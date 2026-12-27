@@ -603,6 +603,22 @@ export function buildWorld(scene, renderer, kit, onStep) {
   // land rim, sea and canal water
   g = new Geo(); lv = new Leaves(); const E = HALF + RW; // the railway goes on, west to its tunnel and east across the sea
   for (const [x, w] of [[-419, 102], [634, 532]]) { const y = RAIL.y, z = RAIL.z, cc = hex(0xe4dccc); g.box(x, y - 1, z, w, 1, 9.4, { l: L.concrete, us: 6, c: cc }); for (const s of [-1, 1]) { g.box(x, y, z + s * 4.5, w, 1, .35, { l: L.concrete, us: 4, c: cc }); for (const e of [-.75, .75]) g.box(x, y + .02, z + s * 2.1 + e, w, .14, .1, { c: hex(0x8a8078), ink: false }); } g.box(x, y, z, w, .03, 8, { l: L.dirt, us: 3, c: hex(0xc8b0a0), ink: false, faces: 16 }); for (let p = x - w / 2 + 12; p < x + w / 2 - 4; p += 24) { const f = p > 0 ? -7 : land(p, z) - 1; g.box(p, f, z, 1.6, y - 1 - f, 1.4, { l: L.concrete, us: 3, c: cc }); g.box(p, y - 1.7, z, 1.6, .7, 7.5, { l: L.concrete, us: 3, c: cc }); solid(p, z, 1.6, 1.4, y - f, f); } }
+  // Reflective rails at the waterfront ends, clear of the piers and country exits.
+  for (const alongX of [true,false]) for (let i=0;i<=N;i++) {
+    if (i===6) continue;
+    const a=i*P-HALF, edge=E-.64;
+    const rail=(u,y,w,h,d,c)=>{
+      const x=alongX?a+u:edge, z=alongX?edge:a+u;
+      g.box(x,y,z,alongX?w:d,h,alongX?d:w,{c:hex(c),ink:false});
+    };
+    for (const u of [-5,-2.5,0,2.5,5]) {
+      rail(u,0,.14,1.05,.16,0x374154);
+      rail(u,.94,.18,.095,.19,0xffc154);
+    }
+    rail(0,.46,10.3,.34,.12,0x555867);
+    for(let u=-4.8;u<5;u+=1.2)rail(u,.51,.58,.24,.15,0xffb535);
+    solid(alongX?a:edge,alongX?edge:a,alongX?10.3:.18,alongX?.18:10.3,1.05);
+  }
   g.box(-E, -3, 120, .8, 2.95, 14, { l: L.stone, us: 4 });
   g.box(E + 1, -3, 0, 2, 3.2, 2 * E, { l: L.stone, us: 4 }); g.box(0, -3, E + 1, 2 * E, 3.2, 2, { l: L.stone, us: 4 }); const boat = (x, z, r, k) => { const c = Math.cos(r), sn = Math.sin(r), P = (a, y, b) => [x + a * c + b * sn, y - 1.4, z - a * sn + b * c], col = R.pick([hex(0xf4f0e8), hex(0x3a78b0), hex(0xd05a48)]), H = [[-3.4, .9, 0], [-3.2, 1.25, .2], [0, 1.45, .1], [2.4, 1.1, .3], [4.2, .05, .7]]; for (let i = 0; i < 4; i++) for (const e of [-1, 1]) { const a = H[i], b = H[i + 1], q = [P(b[0], .9 + b[2], e * b[1]), P(a[0], .9 + a[2], e * a[1]), P(a[0], -.2, e * a[1] * .6), P(b[0], -.2, e * b[1] * .6)]; if (e < 0) q.reverse(); g.quad(...q, [sn * e, .2, c * e], [[0, 0], [1, 0], [1, 1], [0, 1]], col, L.plain); const d = [P(a[0], .75 + a[2], e * a[1]), P(b[0], .75 + b[2], e * b[1]), P(b[0], .75 + b[2], 0), P(a[0], .75 + a[2], 0)]; if (e < 0) d.reverse(); g.quad(...d, [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], hex(0xd8a870), L.wood); } const [bx, by, bz] = P(-.8, .8, 0); g.box(bx, by, bz, 1.8, 1.3, 1.6, { c: hex(0xf8f4ec) }); g.box(bx, by + 1.3, bz, 2.2, .15, 2, { c: col }); if (k) g.cyl(...P(.8, .8, 0), .07, 5.5, { c: hex(0xb87848), seg: 5 }); };
   for (const z of [-230, -90, 10, 70]) { g.box(E + 13, -.35, z, 26, .3, 3.2, { l: L.wood, us: 3, c: hex(0xffd0a0) }); solid(E + 13, z, 26, 3.2, .25, -.3); for (let k = 0; k < 6; k++) for (const s of [-1, 1]) g.cyl(E + 2 + k * 4.8, -3, z + s * 1.7, .16, 3.6, { l: L.wood, seg: 6 }); boat(E + 8, z + 5.2, .1, 1); boat(E + 19, z - 5, 3.2, 0); boat(E + 20, z + 5.4, .3, R() < .5); light(E + 2, 2.4, z, [1, .75, .45], 2, 6, 1); } for (let k = 0; k < 14; k++) boat(E + 50 + R() * 90, R.range(-300, 300), R() * 6, 1); const rim = g.mesh(wm); G.add(rim); 

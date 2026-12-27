@@ -8,23 +8,152 @@ import { dissect, Rows, BEND, fresh, wound } from './carbody.js';
 
 const PAINT = 1, LIGHT = 2, GLASS = 3, OFF = 1.25, RAD = .95, INER = 1.8;
 export const COLS = [0xe8e4dc, 0xc83a34, 0x3a6ab0, 0x2c2c34, 0x8ab0a8, 0xe0b048, 0x7a7e88, 0x4a7a58, 0xd8885c].map(h => new THREE.Color(...hex(h))); const TAXI = new THREE.Color(...hex(0xf0b820)), V = 9, CAP = 110, KINDS = ['sedan', 'kei', 'taxi', 'coupe', 'super', 'superF', 'van'], SUPER = 4, HOT = [1, 5, 2, 8, 0, 3]; // super: Demid's own model, superF: its light copy for the distance
+// Straight + semicircle = nine blocks. Keep the two axes half a block apart.
+const LANE = 2.8, LEG = 2 * HALF, STRAIGHT = LEG - Math.PI * LANE;
+const posMod = (x, length) => ((x % length) + length) % length;
 export class Cars {
   constructor(scene) {
     const R = rng(31), rows = this.rows = new Rows(), bd = { glsl: BEND, tex: rows.t }, a = carMaterial(false, bd), b = carMaterial(true, bd); this.im = KINDS.map(k => { const g0 = k.startsWith('super') ? solidCar('c/' + k) : weld(painted('p/' + k), ['position', 'normal', 'color', 'aP'], THREE.BufferGeometry, THREE.BufferAttribute), info = dissect(g0, k), g = info.g, dent = new THREE.InstancedBufferAttribute(new Float32Array(CAP), 1), m = new THREE.InstancedMesh(g.setAttribute('aD', dent), a, CAP), o = new THREE.InstancedMesh(g, b, CAP); m.setColorAt(0, COLS[0]); o.instanceMatrix = m.instanceMatrix; m.frustumCulled = o.frustumCulled = false; o.layers.enable(3) /* the near ones cast shadows */; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m, o); return { m, o, dent, info, n: 0 }; });
     this.list = parked.map((p, i) => ({ id: i, x: p.x, z: p.z, r: p.r, v: 0, kind: (q => q < .16 ? SUPER : q < .42 ? 3 : q < .72 ? 0 : 1)(R()), c: R.int(0, COLS.length - 1), drv: null, hp: 100, dm: null, tilt: 0, hx: p.x, hz: p.z, hr: p.r })); for (let i = 0; i < 16; i++) this.list.push({ id: parked.length + i, off: true, half: i % 2, born: 0, x: 0, z: 0, r: 0, v: 0, kind: 0, c: 0, drv: null, hp: 100, dm: null, tilt: 0 }); // spare bodies for cars taken out of the traffic
-    this.slots = []; for (const vert of [1, 0]) for (let line = 0; line < 10; line++) { if ((vert && line === 6) || (!vert && line === 6)) continue; for (const d of [-1, 1]) for (let k = 0; k < 10; k++) for (const o of [0, -11.5, 11.5]) if (R() < (o ? .36 : .85)) this.slots.push({ vert, a: (line - 4.5) * P, d, k: k + o / 80, kind: R() < .3 ? 2 : R() < .2 ? SUPER : R() < .3 ? 3 : (q => q < .52 ? 0 : q < .70 ? 6 : 1)(R()), c: R.int(0, COLS.length - 1), x: 0, z: 0, r: 0, lag: 0, sp: 1, gone: 0 }); }
+    this.slots = []; for (const vert of [1, 0]) for (let line = 0; line < 10; line++) { if ((vert && line === 6) || (!vert && line === 6)) continue; for (const d of [-1, 1]) for (let k = 0; k < 9; k++) for (const o of [0, -11.5, 11.5]) if (R() < (o ? .36 : .85)) this.slots.push({ vert, a: (line - 4.5) * P, d, k: k + o / 80, kind: R() < .3 ? 2 : R() < .2 ? SUPER : R() < .3 ? 3 : (q => q < .52 ? 0 : q < .70 ? 6 : 1)(R()), c: R.int(0, COLS.length - 1), x: 0, z: 0, r: 0, lag: 0, sp: 1, gone: 0 }); }
+    this.slots.forEach((s,i) => {
+      s.index = i;
+      s.careful = i % 4 !== 0;
+      s.phase = s.k * P + (s.vert ? P / 2 : 0) + (s.d < 0 ? LEG : 0);
+      s.shift = s.steer = s.wait = s.cut = s.blocked = 0;
+    });
     for (const o of [...this.list, ...this.slots]) if (o.kind === SUPER) o.c = HOT[o.c % HOT.length]; this.M = new THREE.Matrix4(); this.E = new THREE.Euler(0, 0, 0, 'YXZ'); this.Q = new THREE.Quaternion(); this.one = new THREE.Vector3(1, 1, 1); this.p = new THREE.Vector3(); this.near = [];
   }
   // traffic follows world time minus the seconds each car has spent waiting, so both players see the same street
-  traffic(t) { this.t = t; for (const s of this.slots) { const T = t - s.lag; let q = (V * T * s.d + s.k * 80 + (s.vert ? 0 : 40)) % 800; if (q < 0) q += 800; q -= 400; const off = 2.8 * s.d; if (s.vert) { s.x = s.a + off; s.z = q; s.r = s.d > 0 ? 0 : Math.PI; } else { s.x = q; s.z = s.a - off; s.r = s.d > 0 ? Math.PI / 2 : -Math.PI / 2; } s.on = !s.gone && Math.abs(q) < HALF + 4; s.spin = (V * T / .34) % 6.2832; } }
-  // the host decides who has to brake; ps: players
+  traffic(t) {
+    this.t = t;
+    for (const s of this.slots) {
+      const travel = V * (t - s.lag);
+      let phase = posMod(travel + s.phase + (STRAIGHT - LEG) / 2, 2 * LEG);
+      // A blocked street shortens this lap. Rejoin the return lane at the same point.
+      if (s.cut && phase % LEG >= STRAIGHT - s.cut + Math.PI * LANE) {
+        phase = posMod(phase + 2*s.cut,2*LEG);
+        s.lag -= 2*s.cut/V;
+        s.cut = 0;
+        s.chg = 1;
+      }
+      s.route = phase;
+      const dir = s.dir = phase < LEG ? 1 : -1, u = phase % LEG;
+      const end = STRAIGHT - (s.cut || 0), turn = Math.max(0,u-end)/LANE;
+      const q = dir * (Math.min(u, end) - STRAIGHT / 2 + LANE * Math.sin(turn));
+      const offset = dir * (LANE * Math.cos(turn) + s.shift);
+      s.x = s.vert ? s.a + offset : q;
+      s.z = s.vert ? q : s.a - offset;
+      s.r = (s.vert ? 0 : Math.PI / 2) + (dir < 0 ? Math.PI : 0) - turn + s.steer;
+      s.on = !s.gone;
+      s.spin = (travel / .34) % TAU;
+    }
+  }
+  canTake(s, p) {
+    return s?.on && s.sp < .12 && p.car < 0 && !p.bike && !p.down && !p.fly &&
+      Math.abs(p.y) < 1.3 && dist2(s.x,s.z,p.x,p.z) < 3.25;
+  }
+  // Host only. Keep following distances along the route even through the hairpin.
   flow(dt, ps) {
-    for (const s of this.slots) { let d = 1e9; for (const p of ps) d = Math.min(d, dist2(s.x, s.z, p.x, p.z)); if (d > 150) { if (s.lag || s.gone) { if (!s.gone || this.t > s.gone) { s.lag = s.gone = 0; s.chg = 1; } } s.sp = 1; continue; } if (!s.on || d > 100) continue;
-      const sn = Math.sin(s.r), cs = Math.cos(s.r), ahead = o => { const dx = o.x - s.x, dz = o.z - s.z, f = dx * sn + dz * cs; return f > 0 && f < 9.5 && Math.abs(dx * cs - dz * sn) < 2; }; let stop = false; for (const o of this.list) if (!o.off && ahead(o) && !(o.drv && Math.abs(o.v) > 5)) { stop = true; break; } if (!stop) for (const o of this.slots) if (o !== s && o.on && o.vert === s.vert && o.a === s.a && o.d === s.d && ahead(o)) { stop = true; break; }
-      s.sp = damp(s.sp, stop ? 0 : 1, stop ? 6 : 1.5, dt); if (s.sp < .985) { s.lag += (1 - s.sp) * dt; s.chg = 1; } }
+    for (const s of this.slots) {
+      let d = Infinity;
+      for (const p of ps) d = Math.min(d,dist2(s.x,s.z,p.x,p.z));
+      if (s.gone) {
+        if (this.t > s.gone && d > 180) {
+          s.gone = s.shift = s.steer = s.wait = s.cut = s.blocked = 0;
+          s.sp = s.chg = 1;
+        }
+        continue;
+      }
+      if (d > 125 && !s.cut) {
+        if (s.shift || s.sp!==1 || s.steer) {
+          s.shift=s.steer=s.wait=s.blocked=0;
+          s.sp=s.chg=1;
+        }
+        continue;
+      }
+      const sn = s.vert ? 0 : s.dir, cs = s.vert ? s.dir : 0;
+      const u = s.route % LEG, straight = !s.cut && u < STRAIGHT && u > 1;
+      let speed = straight ? 1 : .56, target = 0, obstacle = Infinity, lateral = 0, width = 0;
+      if (straight) {
+        for (const c of this.list) {
+          if (c.off || Math.abs(c.y || 0) > 1.5 || Math.abs(c.v) > 5) continue;
+          const dx = c.x-s.x, dz = c.z-s.z, f = dx*sn+dz*cs;
+          if (f < -5.6 || f > 18 || f >= obstacle) continue;
+          const side = dx*cs-dz*sn+s.shift;
+          const clearance = 2.32 + OFF*Math.abs(Math.sin(c.r)*cs-Math.cos(c.r)*sn);
+          if (Math.abs(side) < clearance) {
+            obstacle = f; lateral = side; width = clearance;
+          }
+        }
+        if (obstacle < Infinity) {
+          // Pass inside the road boundary, then return once the rear bumper is clear.
+          const choices = [lateral-width-.18, lateral+width+.18];
+          if (s.shift > .2 || (!s.shift && lateral < 0)) choices.reverse();
+          const clear = offset => {
+            if (offset < -3.65 || offset > 3.95 || u > STRAIGHT-9) return false;
+            for (const c of this.list) {
+              if (c.off || Math.abs(c.y || 0) > 1.5) continue;
+              const dx = c.x-s.x, dz = c.z-s.z, f = dx*sn+dz*cs;
+              if (f < -5 || f > Math.max(9,obstacle+4)) continue;
+              const w = 2.16 + OFF*Math.abs(Math.sin(c.r)*cs-Math.cos(c.r)*sn);
+              if (Math.abs(dx*cs-dz*sn+s.shift-offset) < w) return false;
+            }
+            return true;
+          };
+          target = choices.find(clear) ?? s.shift;
+          speed = Math.abs(target-lateral) < width ? 0 : .62;
+          if (obstacle < 6 && obstacle > -4 && Math.abs(s.shift-lateral) < width-.15) speed = 0;
+        }
+      }
+      s.blocked = obstacle > 8 && speed === 0 && s.sp < .08 ? (s.blocked || 0)+dt : 0;
+      if (s.blocked > 1.6 && u < STRAIGHT-9 && Math.abs(s.shift)<.1) {
+        const busy = o => {
+          const dx=o.x-s.x, dz=o.z-s.z, f=dx*sn+dz*cs, side=dx*cs-dz*sn;
+          return f>-5 && f<(o.on?24:7) && side>-8 && side<-1;
+        };
+        if (!this.slots.some(o=>o!==s && o.on && busy(o)) &&
+            !this.list.some(o=>!o.off && busy(o)) && !ps.some(busy)) {
+          s.cut=STRAIGHT-u;
+          s.chg=1;
+        }
+      }
+      s.wait = Math.max(0,s.wait-dt);
+      if (s.careful) for (const p of ps) {
+        if (p.car >= 0 || p.fly || p.down || Math.abs(p.y) > 1.3) continue;
+        const dx=p.x-s.x, dz=p.z-s.z, a=Math.sin(s.r), b=Math.cos(s.r);
+        const f=dx*a+dz*b;
+        if (f > 0 && f < 15 && Math.abs(dx*b-dz*a) < 1.55) {
+          speed = Math.min(speed,Math.max(0,(f-2.69)/10));
+          if (f < 3.09) s.wait = 2.8;
+        }
+      }
+      if (s.wait) speed = 0;
+      for (const o of this.slots) {
+        if (!o.on || o === s) continue;
+        if (o.vert === s.vert) {
+          if (o.a !== s.a) continue;
+          const gap = posMod(o.route-s.route,2*LEG);
+          if (gap < 12) speed = Math.min(speed,Math.max(0,(gap-5.6)/6));
+        } else if (straight) {
+          const dx=o.x-s.x, dz=o.z-s.z, f=dx*sn+dz*cs, side=dx*cs-dz*sn;
+          if (f>3 && f<11 && Math.abs(side)<10 && side*o.dir*s.dir*(s.vert?1:-1)<=0 &&
+              (Math.abs(side)<3 || (!s.vert && o.sp>.25 && Math.abs(f-Math.abs(side)/o.sp)<5))) speed=0;
+        }
+      }
+      const old=s.shift, prev=s.sp, heading=s.steer;
+      s.shift=damp(old,target,2.6,dt);
+      if (Math.abs(s.shift-target)<.012) s.shift=target;
+      s.steer=damp(heading,clamp((s.shift-old)/Math.max(.001,dt*8),-.38,.38),7,dt);
+      if (Math.abs(s.steer)<.002) s.steer=0;
+      s.sp=damp(prev,speed,speed<prev?7:1.65,dt);
+      if (Math.abs(s.sp-speed)<.004) s.sp=speed;
+      if (s.sp<1) s.lag+=(1-s.sp)*dt;
+      if (s.sp<1 || s.sp!==prev || old!==s.shift || heading!==s.steer) s.chg=1;
+    }
   }
   // a car from the traffic becomes a real one the moment something touches it
-  free(s, mine) { const sp = this.list.filter(c => c.id >= parked.length && c.half === (this.guest ? 1 : 0)), o = sp.find(c => c.off) || sp.filter(c => !c.drv).sort((a, b) => a.born - b.born)[0]; if (!o) return null; Object.assign(o, { y: 0, gp: 0, gr: 0, vy: 0, air: 0, wet: 0, off: false, born: this.t, x: s.x, z: s.z, r: s.r, kind: s.kind, c: s.c, vx: Math.sin(s.r) * V * s.sp, vz: Math.cos(s.r) * V * s.sp, w: 0, v: V * s.sp, hp: 100, dm: null, dead: 0, drv: null, awake: 1, tx: undefined, sm: 0 }); s.gone = this.t + 45; s.on = false; this.onFree?.(this.slots.indexOf(s)); return o; }
+  free(s, mine) { if (!s.on) return null; const sp = this.list.filter(c => c.id >= parked.length && c.half === (this.guest ? 1 : 0)), o = sp.find(c => c.off) || sp.filter(c => !c.drv && dist2(c.x,c.z,s.x,s.z)>55).sort((a, b) => a.born - b.born)[0]; if (!o) return null; Object.assign(o, { y: 0, gp: 0, gr: 0, vy: 0, air: 0, wet: 0, off: false, born: this.t, x: s.x, z: s.z, r: s.r, kind: s.kind, c: s.c, vx: Math.sin(s.r) * V * s.sp, vz: Math.cos(s.r) * V * s.sp, w: 0, v: V * s.sp, hp: 100, dm: null, dead: 0, drv: null, awake: 1, tx: undefined, sm: 0 }); s.gone = this.t + 45; s.on = false; this.onFree?.(s.index,o); return o; }
   // lies the car onto the ground under its four wheels; dt 0 puts it there at once
   settle(c, dt, own) {
     const s = Math.sin(c.r), k = Math.cos(c.r), y = (c.y ||= 0) + .9, F = (o, e) => floorAt(c.x + s * o + k * e, c.z + k * o - s * e, y), f = F(1.35, 0), b = F(-1.35, 0), l = F(0, -.8), r = F(0, .8); let h = (f + b) / 2; const pt = clamp(Math.atan2(f - b, 2.7), -.7, .7), rt = clamp(Math.atan2(r - l, 1.6), -.6, .6), q = dt ? 1 - Math.exp(-12 * dt) : 1; c.gp = (c.gp || 0) + (pt - (c.gp || 0)) * q; c.gr = (c.gr || 0) + (rt - (c.gr || 0)) * q;
