@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="models/lantern.svg" type="image/svg+xml">
+<title>Хикари: город теней</title>
+<meta name="claude:search" content="Аниме-игра на выживание в браузере: большой открытый японский город, смена дня и ночи, неон, машины и тени по ночам. Демид и Давид зажигают пять маяков, собирают припасы, сражаются и проходят сюжет вдвоём по коду комнаты или с напарником. Рисованная 3D-графика в духе комикса, управление с клавиатуры и с телефона.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#120d1c">
+<link rel="preload" as="image" href="models/splash.webp" fetchpriority="high">
+<link rel="stylesheet" href="css/game.css?t=1798381139">
+<script>window.VER="?t=1798381139"</script>
+<script src="diagx.js?t=1798381139"></script>
+<script type="importmap">{"imports": {"three": "./vendor/three.module.js", "./js/audio.js": "./js/audio.js?t=1798381139", "./js/bc.js": "./js/bc.js?t=1798381139", "./js/bike.js": "./js/bike.js?t=1798381139", "./js/carbody.js": "./js/carbody.js?t=1798381139", "./js/cars.js": "./js/cars.js?t=1798381139", "./js/chars.js": "./js/chars.js?t=1798381139", "./js/crash.js": "./js/crash.js?t=1798381139", "./js/cut.js": "./js/cut.js?t=1798381139", "./js/game.js": "./js/game.js?t=1798381139", "./js/gfx.js": "./js/gfx.js?t=1798381139", "./js/green.js": "./js/green.js?t=1798381139", "./js/intro.js": "./js/intro.js?t=1798381139", "./js/land.js": "./js/land.js?t=1798381139", "./js/map.js": "./js/map.js?t=1798381139", "./js/mirror.js": "./js/mirror.js?t=1798381139", "./js/net.js": "./js/net.js?t=1798381139", "./js/places.js": "./js/places.js?t=1798381139", "./js/post.js": "./js/post.js?t=1798381139", "./js/powers.js": "./js/powers.js?t=1798381139", "./js/props.js": "./js/props.js?t=1798381139", "./js/rural.js": "./js/rural.js?t=1798381139", "./js/shadow.js": "./js/shadow.js?t=1798381139", "./js/shop.js": "./js/shop.js?t=1798381139", "./js/stage.js": "./js/stage.js?t=1798381139", "./js/story.js": "./js/story.js?t=1798381139", "./js/strike.js": "./js/strike.js?t=1798381139", "./js/terrain.js": "./js/terrain.js?t=1798381139", "./js/topple.js": "./js/topple.js?t=1798381139", "./js/util.js": "./js/util.js?t=1798381139", "./js/weather.js": "./js/weather.js?t=1798381139", "./js/world.js": "./js/world.js?t=1798381139", "./js/zoo.js": "./js/zoo.js?t=1798381139"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="Игровой мир"></canvas>
+<div id="speed"></div><div id="hurt"></div><div id="pops"></div>
+
+<div id="hud" hidden>
+  <div id="stat"><img id="face" alt=""><div class="bars"><b id="pname"></b><div class="ln" title="Здоровье"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14 2 8a3.6 3.6 0 0 1 6-4 3.6 3.6 0 0 1 6 4z"/></svg><div class="bar hp"><i></i></div></div><div class="ln" title="Энергия Рэйко"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0l1.600 4.200L13.700 2.300 11.800 6.400 16 8l-4.200 1.600 1.900 4.100-4.100-1.900L8 16l-1.600-4.200-4.100 1.900 1.900-4.100L0 8l4.200-1.600L2.300 2.300l4.100 1.900z"/></svg><div class="bar rei"><i></i></div></div><div class="row"><div class="ln" title="Сытость"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 14.5 13a1.4 1.4 0 0 1-1.2 2H2.700A1.4 1.4 0 0 1 1.500 13zM5.500 10v5h5v-5z"/></svg><div class="bar food"><i></i></div></div><div class="ln" title="Вода"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1c3 4 5 6.500 5 9a5 5 0 0 1-10 0c0-2.500 2-5 5-9z"/></svg><div class="bar water"><i></i></div></div></div><div class="ln" title="Силы"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.500 1 3 9h4l-1 6 7-8.500H9z"/></svg><div class="bar st"><i></i></div></div></div></div>
+  <div id="mate"><b></b><div class="bar hp"><i></i></div></div>
+  <div id="clock"><span id="day"></span><strong id="time"></strong><span id="coins">0</span></div>
+  <div id="mapw"><canvas id="mini" width="176" height="176"></canvas><span id="place"></span></div>
+  <div id="quest"><b></b><span></span><em></em></div>
+  <div id="bossbar" hidden><b></b><div class="bar"><i></i></div></div>
+  <div id="mark" hidden><i></i><span></span></div>
+  <div id="aim" hidden></div><div id="hint"></div><div id="prompt" hidden></div><div id="hold" hidden><i></i></div>
+  <div id="pow" role="toolbar" aria-label="Способности"></div><div id="tools"></div><div id="speedo" hidden aria-label="Спидометр"><svg viewBox="0 0 200 172"><circle cx="100" cy="100" r="95"/><g id="ticks"></g><g id="needle"><path d="M96 108L100 22L104 108Z"/></g><circle class="hub" cx="100" cy="100" r="9"/></svg><b id="kmh">0</b><span>км/ч</span><i id="boost">SHIFT</i><u><i id="carhp"></i></u></div>
+  <div id="toast" aria-live="polite"></div>
+  <div id="talk" hidden><img alt=""><div><b></b><p></p></div><button id="skip" type="button">Пропустить</button></div>
+  <div id="touch" hidden>
+    <div id="stick"><i></i></div>
+    <button id="tA" class="big">Удар</button><button id="tR">Кувырок</button><button id="tJ">Прыжок</button><button id="tE" hidden>Взять</button><button id="tQ">Бомба</button><button id="tL">Фонарь</button><button id="tI" class="sm">Рюкзак</button><button id="tK" class="sm">Карта</button><button id="tM" class="sm">Меню</button>
+  </div>
+</div>
+
+<div id="intro" hidden><h1>Хикари<small>Город теней</small></h1><p hidden></p><button type="button">Пропустить</button></div>
+<canvas id="cutc" hidden aria-hidden="true"></canvas><div id="cut" hidden aria-hidden="true"><img alt=""><b></b></div>
+<div id="chapter" hidden><span></span></div>
+<div id="down" hidden><h2>Ты без сознания</h2><p></p></div>
+
+<section id="bag" class="sheet" hidden aria-label="Рюкзак"><header><h2>Рюкзак</h2><span class="till">Монет: <b id="purse">0</b></span><button data-close>Закрыть</button></header>
+<div id="tabs" role="tablist"><button role="tab" data-tab="items">Вещи</button><button role="tab" data-tab="crafts">Создать</button><button role="tab" data-tab="arms">Оружие</button><button role="tab" data-tab="skills">Способности</button><button role="tab" data-tab="shop">Улучшения</button></div>
+<div id="bagb"><div id="who2"></div><div class="panes"><div data-pane="items" id="items"></div><div data-pane="crafts" id="crafts"></div><div data-pane="arms" id="arms"></div><div data-pane="skills" id="skills"></div><div data-pane="shop" id="shop"></div></div></div></section>
+<section id="store" class="sheet" hidden aria-label="Магазин"><header><h2></h2><span class="kind"></span><span class="till">Монет: <b id="till">0</b></span><button data-close>Уйти</button></header><div id="goods"></div></section>
+<section id="map" hidden aria-label="Карта"><canvas aria-label="Карта мира"></canvas><div class="mtop"><h2>Карта</h2><p>Нажми на карту, чтобы поставить отметку. Нажми на отметку, чтобы убрать</p><button data-close>Закрыть</button></div><div class="mbot"><div class="cols5" role="group" aria-label="Цвет отметки"></div><button data-wipe>Стереть все</button><button data-me>Где я</button><button data-out aria-label="Отдалить">−</button><button data-in aria-label="Приблизить">+</button></div></section>
+
+<div id="splash" aria-hidden="true"></div>
+<section id="menu" class="on">
+  <div id="title"><h1>Хикари</h1><p>Город теней</p></div>
+  <div id="load"><i></i><span>Рисую город…</span><em>0%</em><p id="tip"></p></div>
+  <div id="main" hidden>
+    <div id="who" role="radiogroup" aria-label="Герой"><button data-h="demid" class="on"><img alt=""><span>Демид</span></button><button data-h="david"><img alt=""><span>Давид</span></button></div>
+    <button id="bCont" class="go" hidden>Продолжить</button>
+    <button id="bSolo" class="go">Играть</button>
+    <button id="bHost">Создать комнату для друга</button>
+    <form id="fJoin"><input id="code" inputmode="numeric" maxlength="4" placeholder="Код" aria-label="Код комнаты" autocomplete="off"><button>Войти по коду</button></form>
+    <p id="msg" aria-live="polite"></p>
+    <div class="set"><button id="bHelp">Управление</button><button id="bGfx"></button><button id="bSnd"></button></div><label class="sl">Скорость камеры<input class="sens" type="range" min=".4" max="3" step=".1"></label>
+  </div>
+  <div id="help" class="sheet" hidden><header><h2>Управление</h2><button data-close>Закрыть</button></header><table><tr><th>Действие</th><th>ПК</th><th>Телефон</th></tr><tr><td>Идти</td><td>W A S D</td><td>Левый круг</td></tr><tr><td>Смотреть</td><td>Мышь, стрелки или два пальца на тачпаде</td><td>Палец по экрану</td></tr><tr><td>Бег</td><td>Shift</td><td>Круг до упора</td></tr><tr><td>Удар. Держать: мощный удар</td><td>Левая кнопка</td><td>Удар</td></tr><tr><td>Рывок света</td><td>V</td><td>Значок внизу</td></tr><tr><td>Способности</td><td>1, 2, 3, 4, 5</td><td>Значки внизу</td></tr><tr><td>Второй прыжок, прыжок от стены</td><td>Пробел в воздухе</td><td>Прыжок в воздухе</td></tr><tr><td>Убрать оружие</td><td>G</td><td>Убирается само</td></tr><tr><td>Сменить оружие</td><td>R</td><td>Плитка оружия справа</td></tr><tr><td>Блок. Вовремя: парирование</td><td>Держать X</td><td>Нет, помогает кувырок</td></tr><tr><td>Кувырок</td><td>C или правая кнопка</td><td>Кувырок</td></tr><tr><td>Карта и отметки</td><td>M</td><td>Кнопка «Карта»</td></tr><tr><td>Плыть</td><td>W A S D, Shift быстрее, Пробел: вылезти</td><td>Левый круг, Прыжок: вылезти</td></tr><tr><td>Прыжок</td><td>Пробел</td><td>Прыжок</td></tr><tr><td>Взять, говорить, сесть в машину</td><td>E</td><td>Кнопка появится</td></tr><tr><td>Световая бомба</td><td>Q</td><td>Бомба</td></tr><tr><td>Поставить фонарь</td><td>F</td><td>Фонарь</td></tr><tr><td>Рюкзак, создание, карта</td><td>Tab</td><td>Рюкзак</td></tr><tr><td>Фоторежим</td><td>P, снимок: клик</td><td>В меню паузы</td></tr><tr><td>Меню</td><td>Esc</td><td>Меню</td></tr></table><p class="cred">Модель сундука: blenderjunky, <a href="https://www.blendswap.com/blends/view/73296" target="_blank" rel="noopener">Blend Swap</a>, лицензия CC BY 3.0, упрощена для игры.</p></div>
+</section>
+<output id="fps" hidden></output>
+<div id="photo" hidden><p>Мышь или палец: вид. Колёсико: ближе и дальше</p><button type="button" id="phSnap">Снимок</button><button type="button" id="phEnd">Закрыть</button></div>
+<div id="dead" hidden><b>Видеокарта перегрузилась</b><p>Прогресс сохранён. Запускаю игру заново с графикой полегче.</p><button>Запустить сейчас</button></div>
+<section id="pause" class="sheet" hidden><header><h2>Пауза</h2><button data-close>Играть дальше</button></header><p id="room"></p><div class="set col"><button id="pRoom">Позвать друга</button><button id="pGfx"></button><button id="pFps"></button><button id="pSnd"></button><label class="sl">Скорость камеры<input class="sens" type="range" min=".4" max="3" step=".1"></label><button id="pPhoto">Фоторежим (P)</button><button id="pExit">Выйти в главное меню</button></div></section>
+<script src="vendor/peerjs.min.js"></script>
+<script type="module" src="js/game.js?t=1798381139"></script>
+</body>
+</html>
