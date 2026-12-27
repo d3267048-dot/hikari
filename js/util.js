@@ -16,6 +16,10 @@ export function rng(seed) {
 }
 export const hex = h => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255];
 export const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+// a slow or shaky line: every model and picture is asked for again before the game gives up
+export const pause = k => new Promise(r => setTimeout(r, 400 * 1.8 ** k));
+const raw = window.fetch.bind(window);
+window.fetch = async (u, o) => { if (o || !/^models\//.test(u)) return raw(u, o); for (let k = 0; ; k++) try { const r = await raw(u); if (r.status >= 500) throw new Error(r.status); if (!r.ok) return r; const b = await r.blob(); return new Response(b, { status: 200, headers: r.headers }); } catch (e) { if (k > 5) throw e; await pause(k); } };
 // model geometry travels in one small binary file written by pack.py: differences in whole steps, byte planes apart, deflated
 const PACK = 7387995; // bytes, for the progress bar
 function unpack(q, len, seg) {
@@ -28,7 +32,10 @@ function unpack(q, len, seg) {
   return a.buffer;
 }
 let pack; export const loadPack = onP => pack ??= (async () => {
-  const res = await fetch('models/pack.dat' + (window.VER || '')); if (!res.ok) throw new Error('models ' + res.status); const all = new Uint8Array(PACK), rd = res.body?.getReader(); if (rd) { let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; if (n + value.length <= PACK) all.set(value, n); n += value.length; onP?.(Math.min(1, n / PACK)); } } else all.set(new Uint8Array(await res.arrayBuffer()).subarray(0, PACK));
+  const all = new Uint8Array(PACK); let n = 0; for (let k = 0; n < PACK; k++) try { // a broken line goes on from where it stopped
+    const res = await raw('models/pack.dat' + (window.VER || ''), n ? { headers: { Range: `bytes=${n}-` } } : {}); if (!res.ok) throw new Error('models ' + res.status); if (n && res.status !== 206) n = 0;
+    const rd = res.body?.getReader(); if (rd) for (;;) { const { done, value } = await rd.read(); if (done) break; if (n + value.length <= PACK) all.set(value, n); n += value.length; k = 0; onP?.(Math.min(1, n / PACK)); } else { all.set(new Uint8Array(await res.arrayBuffer()).subarray(0, PACK - n), n); n = PACK; }
+    if (n < PACK) throw new Error('short'); } catch (e) { if (k > 6) throw e; await pause(k); }
   const hl = new DataView(all.buffer).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(all.subarray(4, 4 + hl))), base = 4 + hl, out = {}; await Promise.all(Object.entries(head).map(async ([k, [len, off, z, seg]]) => { out[k] = unpack(new Uint8Array(await new Response(new Blob([all.subarray(base + off, base + off + z)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), len, seg); })); return k => out[k];
 })();
 
