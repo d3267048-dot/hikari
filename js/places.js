@@ -2,13 +2,14 @@
 import * as THREE from 'three';
 import { rng, clamp, lerp, TAU, hex } from './util.js';
 import { U, V3, signMaterial } from './gfx.js';
-import { H, N, O, C, ROAD, WET, WOOD, PINK, WATER, CITY, PLACE, FALL, DECK, ROADS, POOL, FARM, inCity, land, slope, at, noise, deckAt } from './terrain.js';
+import { TUN, capAt, H, N, O, C, ROAD, WET, WOOD, PINK, WATER, CITY, PLACE, FALL, DECK, ROADS, POOL, FARM, inCity, land, slope, at, noise, deckAt } from './terrain.js';
 
 // icon, colour and name of every kind of shop
 export const TRADE = { food: ['Продукты', '#2f8f5a', '食'], arms: ['Оружейная', '#b8352e', '刀'], pharm: ['Аптека', '#2f78b8', '薬'], cafe: ['Кафе', '#c8702a', '茶'], garage: ['Автосервис', '#4a4a58', '車'], inn: ['Гостиница', '#8a4a9a', '宿'] };
 const PIC = { food: '🛒', arms: '⚔️', pharm: '💊', cafe: '🍜', garage: '🔧', inn: '🛏️' }; export const pic = t => PIC[t];
 import { rural } from './rural.js';
 export const FISH = []; // where a rod can be cast
+export const TURF = [[81, -16, 0], [155, 218, 0], [318, 178, .3], [-250, 175, 0], [230, -176, .5], [-150, 78, .8], [69, -144, 1.57]].map(([x, z, r]) => ({ x, z, r, y: .15 })); // yards held by the street gang
 export const SHOPS = [], SITES = []; // SITES: named places for the map, also inside the city
 
 export function furnish(ctx) {
@@ -17,6 +18,7 @@ export function furnish(ctx) {
   const P = (k, x, z, r = 0, s = 1, dy = 0, w = 0, d = w, h = 1) => { const y = gy(x, z) + dy; prop(k, x, z, r, y, s); if (w) solid(x, z, w, d, h, y); return y; };
   const chest = (x, z, r = 0) => { const y = gy(x, z); loot.push({ x, z, y, k: 'chest', r, o: 0 }); solid(x, z, .8, .8, .7, y); };
   const shopAt = (o) => { SHOPS.push({ id: SHOPS.length, ...o }); SITES.push({ n: o.n, x: o.x, z: o.z, ic: pic(o.t), c: TRADE[o.t][1], k: 'shop' }); };
+  for (const t of TURF) SITES.push({ n: 'Двор банды', x: t.x, z: t.z, ic: '🥊', c: '#7a2f3a', k: 'place' });
   for (const k in PLACE) { const p = PLACE[k]; SITES.push({ n: p.n, x: p.x, z: p.z, ic: p.ic, c: '#3a5a48', k: 'place', id: k }); }
 
   // ---------- bridges and piers ----------
@@ -25,6 +27,14 @@ export function furnish(ctx) {
     if (d.k === 'bridge') for (let a = -d.l; a <= d.l; a += .9) for (const s of [-1, 1]) solid(d.x + d.ux * a + d.uz * s * (d.w - .12), d.z + d.uz * a - d.ux * s * (d.w - .12), .5, .5, 1.1, f(a) - .1); for (const s of [-1, 1]) for (const g of [-1, 1]) if (d.k === 'bridge') lamp(d.x + d.ux * d.l * g + d.uz * s * d.w, f(d.l) + 1.6, d.z + d.uz * d.l * g - d.ux * s * d.w, [1, .6, .3], 1.2, 4);
   }
   { props.addM('portalA', -469.5, -120, new THREE.Matrix4().makeTranslation(-469.5, 5.4, -120)); }
+
+  // ---------- the road tunnel under the hill: the author's mouth at both ends ----------
+  { const { x, z0, z1, y0, y1 } = TUN, zm = (z0 + z1) / 2, ym = (y0 + y1) / 2, L = z1 - z0, fy = z => lerp(y0, y1, (z - z0) / L), m = new THREE.Matrix4().makeRotationX(-Math.atan2(y1 - y0, L)).setPosition(x, ym, zm); props.addM('tunI', x, zm, m);
+    for (const [z, r, s] of [[z1 + .7, 0, 1], [z0 - .7, Math.PI, -1]]) { const y = s > 0 ? y1 : y0; kit.tunP.list.push({ x, y, z, wall: null, r, c: [1.12, 1.12, 1.10] }); for (const e of [-1, 1]) solid(x + e * 11, z - s * .6, 11.6, 2.2, 11, y - 3); solid(x, z - s * .6, 11, 2.2, 5, y + 7);
+      BOARDS.push({ sw: 5.2, sign: [x - .45 * s, y + 8.05, z + s * 2.35, s, 0], draw(g, X, Y, W, H) { g.fillStyle = '#14120f'; g.fillRect(X, Y, W, H); g.fillStyle = '#ffb63a'; g.textAlign = 'center'; g.font = '800 58px Rubik, sans-serif'; g.fillText('ТОННЕЛЬ', X + W / 2, Y + 52); g.font = '700 44px Rubik, sans-serif'; g.fillText(s > 0 ? 'к Лунному озеру' : 'к городу Хикари', X + W / 2, Y + 112); } }); lamp(x + 4.2 * s, y + 6.3, z + s * 2.2, [1, .6, .2], 1.5, 0); lamp(x - 5.4 * s, y + 6.3, z + s * 2.2, [1, .6, .2], 1.5, 0); }
+    for (let z = z0; z < z1; z += 5.6) { const q = Math.min(z + 2.8, z1 - 2.8); for (const e of [-1, 1]) solid(x + e * 5.4, q, .9, 5.8, 7, fy(q) - .4); solid(x, q, 11, 5.8, .8, fy(q) + 6.7); }
+    for (let i = 0; i < 11; i++) { const z = zm - 43.4 + 3.9 + i * 7.9; for (const e of [-1, 1]) lamp(x + e * 3, fy(z) + 5.25, z, [1, .78, .46], 1.7, e > 0 ? 7 : 0); } SITES.push({ n: 'Тоннель Хикари', x, z: z1 + 8, ic: '🚇', c: '#5a5f6a', k: 'place', id: 'tun' });
+    for (const [a, b, k, s] of [[-7, -96, 'green3', 1.3], [6, -104, 'pink1', 1.2], [-3, -118, 'maple1', 1.1], [8, -128, 'green3', 1.5], [-9, -136, 'pink0', 1.2], [3, -146, 'green3', 1.2]]) W.add(k, x + a, b, s, { y: capAt(x + a, b) - .15 }); }
 
   // ---------- village ----------
   { const y = PLACE.village.y, row = (z, f, l) => { let x = -620; for (const k of l) { if (k[0] === '.') { x += +k.slice(1); continue; } const w = kit[k].fw; put(k, x + w / 2, z, f, { y }); lamp(x + w / 2, y + 2.7, z + (f ? -1 : 1) * (kit[k].fd / 2 + 1), [1, .76, .46], 1.5, 4.5); x += w + 2.4; } };
