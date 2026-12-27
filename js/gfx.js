@@ -90,7 +90,7 @@ export function worldMaterial() {
         }
         gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
     fragmentShader: COMMON + `uniform sampler2DArray uTex; varying vec3 vC,vN,vW; varying vec2 vU; varying float vL,vK;
-      void main(){ float l=floor(vL+.5),k=floor(vK+.5); vec4 t=texture(uTex,vec3(vU,l)); vec3 n=normalize(vN); vec3 b=k>2.5?t.rgb*vC:calm(t.rgb*vC); if(n.y>.8){ float mv=textureLod(uNoise,vW.xz*.013,0.).r,mw=textureLod(uNoise,vW.xz*.047+.3,0.).r; b*=mix(vec3(.86,.85,.84),vec3(1.09,1.07,1.03),smoothstep(.34,.66,mv*.6+mw*.4)); } else b*=1.-.22*exp(-max(vW.y,0.)*1.1); vec2 gx=dFdx(vW.xz),gy=dFdy(vW.xz);
+      void main(){ float l=floor(vL+.5),k=floor(vK+.5); vec4 t=texture(uTex,vec3(vU,l)); vec3 n=normalize(vN); vec3 b=k>2.5?t.rgb*vC:calm(t.rgb*vC); if(n.y>.8){ float mv=textureLod(uNoise,vW.xz*.013,0.).r,mw=textureLod(uNoise,vW.xz*.047+.3,0.).r; b*=mix(vec3(.86,.85,.84),vec3(1.09,1.07,1.03),smoothstep(.34,.66,mv*.6+mw*.4)); } else { b*=1.-.22*exp(-max(vW.y,0.)*1.1); { b*=mix(vec3(.90,.93,1.03),vec3(1.05,1.02,.96),smoothstep(.0,8.,vW.y)); float nr=1.-smoothstep(22.,55.,distance(vW,cameraPosition)); if(nr>.01){ vec2 q=vec2(vW.x+vW.z,vW.y)*.5; float s0=textureLod(uNoise,vec2(q.x*.42+q.y*.30,q.y*.11-q.x*.05),0.).r; b*=1.+nr*(.10*smoothstep(.55,.60,s0)-.09*(1.-smoothstep(.38,.43,s0))); } } } vec2 gx=dFdx(vW.xz),gy=dFdy(vW.xz);
         if(vW.y<-.02&&abs(n.y)<.6){ float q=(vW.x+vW.z),ny=textureLod(uNoise,vec2(q*.09,.37),0.).r,h=vW.y+1.4; float line=.30+ny*.55+.05*sin(uTime*.9+q*.7); b=mix(b,b*vec3(.46,.50,.50),1.-smoothstep(line-.10,line+.06,h)); b=mix(b,vec3(.30,.40,.20)*(.7+ny*.6),.55*smoothstep(.50,.62,textureLod(uNoise,vec2(q*.31,h*.5),0.).r)*(1.-smoothstep(.0,.55,h))); b+=smoothstep(line+.05,line+.02,h)*smoothstep(line-.02,line+.01,h)*.07; } // the canal wall stays wet above the water, with a green edge
         vec3 vd=normalize(cameraPosition-vW);
         float ls=shadow(vW,n),lit=smoothstep(-.02,.22,dot(n,uSun))*ls;
@@ -98,7 +98,7 @@ export function worldMaterial() {
         vec2 op=sky(vW+n*.7); float opn=mix(1.,smoothstep(.08,.85,op.x),.30*(1.-.3*uNight)); amb*=opn; b*=1.-.42*smoothstep(.10,.75,n.y>.8?op.y:0.); amb+=uSunCol*vec3(.24,.17,.10)*(1.-uNight)*mix(.45,1.,op.x)*(1.-max(n.y,0.))*exp(-max(vW.y,0.)*.22); // light thrown up by the warm pavement
         // Cool shade on the pavement, leaving the orange hour to the key light.
         vec3 shade=mix(vec3(.93,.99,1.20),vec3(1.),max(lit,uNight));
-        vec3 c=b*(amb*shade+uSunCol*lit*1.06); c+=b*vec3(.34,.13,.02)*4.*lit*(1.-lit)*uShOn*(1.-uNight)*step(0.,dot(n,uSun)); // a warm brush line where light meets shade
+        vec3 c=b*(amb*shade+uSunCol*lit*mix(.97,1.02,step(.8,n.y))); c+=b*vec3(.34,.13,.02)*4.*lit*(1.-lit)*uShOn*(1.-uNight)*step(0.,dot(n,uSun)); // a warm brush line where light meets shade
         // Sun-bleached stone catches a broad highlight on the top of each slab.
         if(k==2. && n.y>.8){
           float day=(1.-uNight)*(1.-uRain);
@@ -204,7 +204,8 @@ export function buildingMaterial(tex, plain) {
       #ifndef PLAIN
       if(vK<.5&&abs(n.y)<.5){ float st=N(vec2(vP.x*.55+vS*7.,vP.y*.035),f*vec2(.55,.035)),bl=N(vP*.05+vS*3.,f*.05); b*=1.-.13*smoothstep(.50,.62,st)*(1.-smoothstep(.1,.4,max(f.x,f.y))); b*=mix(vec3(.88,.86,.84),vec3(1.08,1.05,1.),smoothstep(.36,.62,bl)); b*=mix(vec3(1.),vec3(.62,.60,.54),exp(-max(vW.y,0.)*1.5)); }
       #endif
-      vec2 op=sky(vW+n*.9); float opn=mix(1.,smoothstep(.06,.80,op.x),.27*(1.-.3*uNight)); vec3 c=b*(mix(uGnd,uSky,n.y*.35+.65)*mix(1.30,1.12,uNight)*opn+uSunCol*vec3(.28,.20,.12)*max(.55-n.y*.6,0.)*mix(.45,1.,op.x)*(1.-uNight)*exp(-max(vW.y,0.)*.16)+uSunCol*lit*1.14); vec3 ct=cityTint(vW); c+=b*(ct*uNight*(.6*exp(-max(vW.y,0.)*.12)+.05)+warm(vW));
+      if(vK<.5&&abs(n.y)<.5){ b*=mix(vec3(.90,.93,1.03),vec3(1.05,1.02,.96),smoothstep(.0,8.,vW.y)); float nr=1.-smoothstep(22.,55.,distance(vW,cameraPosition)); if(nr>.01){ vec2 q=vec2(vW.x+vW.z,vW.y)*.5; float s0=textureLod(uNoise,vec2(q.x*.42+q.y*.30,q.y*.11-q.x*.05),0.).r; b*=1.+nr*(.10*smoothstep(.55,.60,s0)-.09*(1.-smoothstep(.38,.43,s0))); } } // brush marks: cool and dark at the foot, warm under the eaves
+      vec2 op=sky(vW+n*.9); float opn=mix(1.,smoothstep(.06,.80,op.x),.27*(1.-.3*uNight)); vec3 c=b*(mix(uGnd,uSky,n.y*.35+.65)*mix(1.30,1.12,uNight)*opn+uSunCol*vec3(.28,.20,.12)*max(.55-n.y*.6,0.)*mix(.45,1.,op.x)*(1.-uNight)*exp(-max(vW.y,0.)*.16)+uSunCol*lit*1.02); vec3 ct=cityTint(vW); c+=b*(ct*uNight*(.6*exp(-max(vW.y,0.)*.12)+.05)+warm(vW));
       if(vK>3.5) c+=t*vec3(1.25,1.02,.78)*uNight*1.05*uPw; else if(vK>.5){ float h=h12(vec2(floor(vI+.5),floor(vS*97.))); vec3 w=h12(vec2(vI,vS*31.))<.72?vec3(1.,.74,.4):vec3(.72,.88,1.); c+=step(.42,h)*smoothstep(h*.7,h*.7+.1,uNight)*uPw*w*(.22+.5*dot(t,vec3(.34)))*(.7+.5*h); vec3 vd=normalize(cameraPosition-vW); { vec3 rf=reflect(-vd,n); float gl=smoothstep(.955,.975,dot(rf,uSun)+.018*(h-.5)); c+=gl*(1.-uNight)*uShOn*vec3(1.1,1.,.78)*(.55+.45*h); c=mix(c,uSky*1.25,(1.-uNight)*.20*smoothstep(.02,.05,abs(fract((vP.x+vP.y)*.22+dot(rf,vec3(.6,.3,.5)))-.5)-.36)); } c+=(1.-uNight)*uSky*.10*pow(1.-max(dot(n,vd),0.),2.); }
       gl_FragColor=vec4(fog(c,vW),1.); }` });
 }

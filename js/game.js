@@ -398,7 +398,7 @@ function camera(dt) { // follows the wanted angles smoothly; thin things (lamps,
 
 // ---------- townsfolk ----------
 const fallen = new Map();
-const PEDK = 14, SCN = TOUCH ? 6 : 14; /* people who stay in one place, at most */ function pedestrians(dt) { // walk the pavement ring of their block; position is a function of world time
+const PEDK = 14, SCN = TOUCH ? 6 : 11; /* people who stay in one place, at most */ function pedestrians(dt) { // walk the pavement ring of their block; position is a function of world time
   const day = smooth(6.4, 7.2, G.hour) * (1 - smooth(18.4, 19.2, G.hour)); let n = 0; const used = new Map();
   const step = (h, x, z, r, v, y0, pose) => { const d = dist2(x, z, P.x, P.z); if (d > 55) return; const want = h % PEDK, k = peds.findIndex((p, z2) => p.want === want && !used.has(z2)); if (k < 0) return; used.set(k, 1); n++; const p = peds[k]; if (p.id !== h) { p.id = h; p.r = r; } p.r = dampAng(p.r, r, 5, dt); const near = d < 2.2, g = p.a.g; p.a.g.visible = true; g.rotation.order = 'YXZ'; let o = fallen.get(h), sp = v; const hit = !(o && o.fly) && runOver(mov, o ? o.x : x, o ? o.z : z, o ? o.y : y0); if (hit) { o ||= { x, z, y: y0 }; fallen.set(h, o); launch(o, hit.vx, hit.vz, 1.3 + h % 3 * .5); thump(hit, o.x, y0, o.z, CRY[h % CRY.length]); }
         if (o) { if (o.fly) { if (tumble(o, dt) && o.fly.land) hitfx.dust(o.x, o.y, o.z, .45, 4); g.position.set(o.x, o.y, o.z); g.rotation.set(o.fly ? o.fly.a : 0, o.r, 0); p.a.animate(dt, { spd: 0, down: true }); dyn.add(o.x, groundAt(o.x, o.z, o.y + .1) + .04, o.z, .45, 0, 0, .55, 5); return; } // gets up and hurries back to the pavement walk
