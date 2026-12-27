@@ -8,6 +8,7 @@ import { H, N, O, C, ROAD, WET, WOOD, PINK, WATER, CITY, PLACE, FALL, DECK, ROAD
 export const TRADE = { food: ['Продукты', '#2f8f5a', '食'], arms: ['Оружейная', '#b8352e', '刀'], pharm: ['Аптека', '#2f78b8', '薬'], cafe: ['Кафе', '#c8702a', '茶'], garage: ['Автосервис', '#4a4a58', '車'], inn: ['Гостиница', '#8a4a9a', '宿'] };
 const PIC = { food: '🛒', arms: '⚔️', pharm: '💊', cafe: '🍜', garage: '🔧', inn: '🛏️' }; export const pic = t => PIC[t];
 import { rural } from './rural.js';
+export const FISH = []; // where a rod can be cast
 export const SHOPS = [], SITES = []; // SITES: named places for the map, also inside the city
 
 export function furnish(ctx) {
@@ -43,6 +44,7 @@ export function furnish(ctx) {
   { const isle = (x, z, s) => props.add('islet', x, WATER - .15, z, 1, s); isle(-712, -352, 1.5); solid(-712, -352, 11, 8, 1.4, -2); prop('toriiA', -712, -352, .5, -.6, 1.5); W.add('pine', -716, -355, .9, { y: -.7, w: .4 }); for (const [x, z, r] of [[-622, -338.6, .1], [-617, -329, 3.1], [-740, -300, 1.2], [418, -440, 2]]) { const g = gy(x, z); prop('boatA', x, z, r, g < WATER ? WATER - .12 : g + .02, 1); solid(x, z, 2.6, 2.6, .9, Math.max(g, WATER) - .5); }
     { const top = -.75, dock = (x, z, r) => { props.add('dockA', x, top, z, r); const a = Math.abs(Math.sin(r)) > .5; solid(x, z, a ? 5.2 : 1.8, a ? 1.8 : 5.2, 1.6, top - 1.6); }; dock(-619.5, -352, Math.PI / 2); dock(-624.7, -352, -Math.PI / 2); for (const x of [436.8, 442, 447.2]) dock(x, -466, Math.PI / 2); // small piers with a boat at the end
       for (const [x, z, r] of [[212, 370.7, Math.PI / 2], [370.7, 196, 0], [436, 236, .7], [64, 455, 1.2], [-662, -300, 2.2]]) { props.add('boatF', x, WATER, z, r); for (const f of [-3.6, 0, 3.6]) solid(x + Math.sin(r) * f, z + Math.cos(r) * f, 3.2, 3.2, 1.75, WATER - 1.5); } }
+    for (const [x, z, r, n, lake] of [[-623.4, -352.5, Math.PI, 'Озёрная рыбалка', 1], [446.4, -466.5, Math.PI, 'Рыбалка у маяка'], [232, 367.7, 0, 'Рыбалка в порту'], [367.7, 214, Math.PI / 2, 'Рыбалка у волнореза']]) { const y = inCity(x, z) ? 0 : -.75, s = Math.sin(r), c = Math.cos(r), put = (k, a, b, q) => props.add(k, x + c * a + s * b, y, z - s * a + c * b, q); FISH.push({ x, y, z, r, lake }); put('pailF', .85, -.05, 1); put('coolF', -.95, -.15, r + .2); if (y === 0) put('sackF', 1.5, -.5, 2); SITES.push({ n, x, z, ic: '🎣', c: '#2f7fa4', k: 'fish' }); }
     for (let k = 0; k < 7; k++) { const x = 432 - k * 7 + (k % 2) * 3, z = -452 + k * 6; if (gy(x, z) > -1 && gy(x, z) < 4) P('teaA', x, z, R() * 6, 1, 0, 1.4, 1, .6); } chest(420, -462); const l = PLACE.light, y = P('lightH', l.x, l.z, Math.PI, 1.15, 0, 6.5, 6.5, 18); lamp(l.x, y + 16.6, l.z, [1, .9, .6], 9, 0); POI.cape = { x: l.x, z: l.z, y, f: 0, h: y + 16.6 }; P('benchA', l.x - 8, l.z + 8, .8, 1, 0, 1.6, 1, .6); chest(l.x + 6, l.z + 5); }
 
   // ---------- mountain shrine: a path under red gates ----------
