@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { rng, clamp, hex, mul, smooth, TAU, loadPack, sees, sendInst } from './util.js';
 import { Grove, greenTexture, tileUV, T as TL } from './green.js';
-import { Props, geo as propGeo, addHouses, farCopy, boxOf, stand } from './props.js';
+import { Props, propMat, geo as propGeo, addHouses, farCopy, boxOf, stand } from './props.js';
 import { Land, FarTown } from './land.js';
 import { drawWorld } from './map.js';
 import { furnish, shopSigns, BOARDS, timetable, SHOPS, SITES, TRADE, pic } from './places.js';
@@ -393,24 +393,8 @@ export function buildWorld(scene, renderer, kit, onStep) {
       // Safety strip and the raised tiles along the boarding edge.
       g.box(X,1.052,Z+25.34,59.85,.012,.36,{c:hex(0xe9aa37),faces:16});
       for(let i=-28;i<=28;i++) g.box(X+i,1.065,Z+25.34,.83,.008,.145,{c:hex(0xffde7a),faces:16});
-      for (let i = -1; i <= 1; i++) { const a = X + i * 19.5; g.box(a, .9, Z + 28.2, 19, 3.2, 3, { c: hex(0xf0ead8), ao: .85 }); g.box(a, 1.5, Z + 28.2, 19.04, .5, 3.04, { c: hex(0x2c8a5c), ink: false }); for (let k = -3; k <= 3; k++) for (const s of [-1, 1]) {
-        const px=a+k*2.5, pz=Z+28.2+s*1.52;
-        if(Math.abs(k)===2){
-          g.box(px,1.08,pz,1.98,2.6,.095,{c:hex(0x384252)});
-          for(const side of [-1,1]){
-            const tx=px+side*.466;
-            g.box(tx,1.13,pz+s*.065,.896,2.48,.05,{c:hex(0xd0d4cb)});
-            g.box(tx,2.18,pz+s*.10,.71,1.23,.045,{c:hex(0x334457)});
-            g.box(tx,2.25,pz+s*.13,.59,1.09,.035,{c:hex(0x7795b3),k:1});
-            g.box(tx,1.5,pz+s*.10,.89,.49,.035,{c:hex(0x2c8a5c)});
-          }
-          continue;
-        }
-        g.box(px,2.23,pz,1.78,1.23,.08,{c:hex(0x313442)});
-        g.box(px,2.31,pz+s*.045,1.62,1.06,.045,{c:hex(0x7494b0),k:1});
-        g.box(px,2.3,pz+s*.073,.055,1.1,.035,{c:hex(0x374659)});
-        g.box(px,3.02,pz+s*.07,1.65,.045,.04,{c:hex(0x39475c)});
-      } g.box(a, 4.1, Z + 28.2, 18.6, .3, 2.6, { l: L.metal, c: hex(0x9aa0a4) }); g.box(a, .2, Z + 28.2, 17, .7, 2.2, { c: C.dark }); } solid(X, Z + 28.2, 59, 3, 5); spot('train', X + 4, Z + 23.5, 1.05); spot('start', X + 4, Z + 12);
+props.add('trainA', X - 19.6, .32, Z + 28.2); props.add('trainB', X, .32, Z + 28.2); props.add('trainA', X + 19.6, .32, Z + 28.2, Math.PI); light(X - 29.6, 1.75, Z + 28.2, [1, .9, .65], 3.4, 0, 0); // the author's train, waiting
+      solid(X, Z + 28.2, 59, 3, 5); spot('train', X + 4, Z + 23.5, 1.05); spot('start', X + 4, Z + 12);
       // A separate seed keeps the rest of the town identical for both players.
       const garden=rng(44891);
       function island(x,z,scale,kind,species){
@@ -665,14 +649,15 @@ export function buildWorld(scene, renderer, kit, onStep) {
   const kitMeshes = Object.entries(kit).filter(([, q]) => q.list.length).map(([k, q]) => { const mat = buildingMaterial(q.t), mk = g2 => { const m = new THREE.InstancedMesh(g2, mat, q.list.length); m.frustumCulled = false; m.setColorAt(0, new THREE.Color(1, 1, 1)); m.count = 0; G.add(m); return m; }; q.list.forEach(o => { o.m = new THREE.Matrix4().makeRotationY(o.r).setPosition(o.x, o.y, o.z); }); const lod = [mk(q.g), mk(q.far), mk(farCopy(q.far, .7))]; lod[0].renderOrder = -7; lod[1].renderOrder = -5; lod[2].renderOrder = -4.9; return { lod, list: q.list, r: Math.hypot(q.fw, q.fd) / 2 + 2, h: q.h, w: q.fw, d: q.fd, wood: /old|med|terrace|temple|pagoda/.test(k) }; }), far = new FarTown(G, kitMeshes.reduce((a, k) => a + k.list.length, 0));
   const cg = new THREE.BufferGeometry(); const cb = new THREE.InterleavedBuffer(new Float32Array(shade), 4); cg.setAttribute('position', new THREE.InterleavedBufferAttribute(cb, 3, 0)); cg.setAttribute('pwIn', new THREE.InterleavedBufferAttribute(cb, 1, 3)); const cm = new THREE.Mesh(cg, contactMaterial()); cm.frustumCulled = false; cm.renderOrder = 1; G.add(cm);
   // the train that crosses the city on the viaduct
-  g = new Geo(); for (let k = 0; k < 6; k++) { const x = -k * 18.4; g.box(x, .35, 0, 18, 3, 2.9, { c: hex(0xf4eee0), ao: .85 }); g.box(x, 1, 0, 18.04, .45, 2.94, { c: hex(0xe8709c), ink: false }); g.box(x, 3.35, 0, 17.4, .25, 2.5, { l: L.metal, c: hex(0xa8aeb4) }); g.box(x, .05, 0, 16, .4, 2, { c: C.dark }); for (let i = -3; i <= 3; i++) for (const s of [-1, 1]) g.box(x + i * 2.4, 1.65, s * 1.46, 1.6, 1.05, .05, { c: hex(0xffe8b0), k: 3, ink: false }); } g.box(9.02, 1.7, 0, .06, 1.1, 2.2, { c: hex(0x9ad0e8), k: 3 }); const train = g.mesh(trainMaterial(wm)); train.matrixAutoUpdate = true; train.frustumCulled = false; G.add(train);
+const train = trainSet(6); for (const m of train.im) G.add(m);
   // hidden charms: one per listed corner of the city
   const OM = [[-300, -260], [-140, 300], [262, -300], [300, 40], [40, -262], [-262, 100], [100, 100], [-100, -20], [180, 180], [-20, 262], [262, 262], [-180, -180], [140, -60], [-60, 180], [20, -340]]; const charms = OM.map(([x, z], i) => { const p = { x, z }; collide(p, .8, .2); return { x: p.x, z: p.z, id: i }; });
   const tri = {}; for (const c of chunks) for (const n of ['m', 'fol']) if (c[n]) tri[n] = (tri[n] || 0) + c[n].geometry.index.count / 3;
   return { far, land: LD, grove, props, chest, kit: kitMeshes, train, G, chunks, glow, charms, wm, stats: { tri, glows: glow.n, signs: signs.i.length / 6, solids: solids.length, loot: loot.length, trees: grove.list.length, props: props.n } };
 }
-const trainMaterial = wm => { const m = wm.clone(); m.uniforms = wm.uniforms; m.vertexShader = m.vertexShader.replace('vW=position;', 'vW=(modelMatrix*vec4(position,1.)).xyz;').replace('BW(vec4(position,1.))', 'BW(vec4(vW,1.))'); return m; };
-export function moveTrain(w, t) { const q = (t * 17) % 1500, d = Math.floor(t * 17 / 1500) % 2; w.train.rotation.y = d ? Math.PI : 0; w.train.position.set(d ? 900 - q : q - 600, RAIL.y + .16, RAIL.z + (d ? -2.1 : 2.1)); }
+// a train of the author's cars: cab, middle cars, cab the other way round. set(x, y, z, heading): where its middle is
+export function trainSet(n) { const mat = propMat(), mk = (k, c) => { const m = new THREE.InstancedMesh(propGeo[k], mat, c); m.setColorAt(0, new THREE.Color(1, 1, 1)); for (let i = 0; i < c; i++) m.setColorAt(i, new THREE.Color(1, 1, 1)); m.frustumCulled = false; m.renderOrder = -6.4; return m; }, a = mk('trainA', 2), b = mk('trainB', Math.max(1, n - 2)), M = new THREE.Matrix4(); return { im: [a, b], n, set(x, y, z, r) { this.x = x; this.y = y; this.z = z; const c = Math.cos(r), s = Math.sin(r); let ia = 0, ib = 0; for (let k = 0; k < n; k++) { const o = (k - (n - 1) / 2) * 19.55, end = k === 0 || k === n - 1; M.makeRotationY(r + (k === n - 1 ? Math.PI : 0)).setPosition(x + c * o, y, z - s * o); if (end) a.setMatrixAt(ia++, M); else b.setMatrixAt(ib++, M); } for (const m of [a, b]) m.instanceMatrix.needsUpdate = true; } }; }
+export function moveTrain(w, t) { if (w.train.hold) return; const q = (t * 17) % 1500, d = Math.floor(t * 17 / 1500) % 2; w.train.set(d ? 900 - q : q - 600, RAIL.y + .16, RAIL.z + (d ? -2.1 : 2.1), 0); }
 const COL = new THREE.Color();
 // Conservative solid cores only. Test all corners against the SAME wall, never
 // combine partial coverage. Rebuild with the instance lists, not the shadow pass.

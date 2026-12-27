@@ -7,7 +7,7 @@ const LAYER = 5, SIZE = { med: [288, 162, 5], high: [400, 225, 4], max: [560, 31
 export class Mirror {
   constructor(r, scene, w) {
     this.r = r; this.scene = scene; this.cam = new THREE.PerspectiveCamera(); this.cam.layers.set(LAYER); this.n = 0; this.t = new THREE.Vector3(); this.m = U.uRm.value; this.d = new THREE.Vector3(); this.pl = new THREE.Plane(); this.v = new THREE.Vector4(); this.q = new THREE.Vector4();
-    const on = o => o.layers.enable(LAYER); w.G.children.forEach(o => { if (o.renderOrder === 60) on(o); }); for (const c of w.chunks) on(c.m); for (const k of w.kit) k.lod.forEach(on); for (const k of w.grove.im) k.lod.forEach(on); for (const k of w.props.im) if (k.r > 4 || /lamp|boat|pole|stall|pier|cart|tree/i.test(k.k)) k.lod.forEach(on); on(w.land.m); for (const k in w.land.woods.pool) on(w.land.woods.pool[k].o); on(w.far.m); on(w.train);
+    const on = o => o.layers.enable(LAYER); w.G.children.forEach(o => { if (o.renderOrder === 60) on(o); }); for (const c of w.chunks) on(c.m); for (const k of w.kit) k.lod.forEach(on); for (const k of w.grove.im) k.lod.forEach(on); for (const k of w.props.im) if (k.r > 4 || /lamp|boat|pole|stall|pier|cart|tree/i.test(k.k)) k.lod.forEach(on); on(w.land.m); for (const k in w.land.woods.pool) on(w.land.woods.pool[k].o); on(w.far.m); w.train.im.forEach(on);
     this.swap = [...w.kit, ...w.grove.im, ...w.props.im].filter(k => k.lod.length > 1).map(k => [k.lod[0], k.lod[0].geometry, k.lod[1].geometry]); // in the water the simple shapes are enough
   }
   see(o) { o.traverse(m => m.isMesh && m.layers.enable(LAYER)); }
