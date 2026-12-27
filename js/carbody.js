@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { clamp } from './util.js';
 
 export const PART = { hood: 1, bumperF: 2, bumperR: 3, doorL: 4, doorR: 5 }, HITS = 10, ROWS = 40, WIDE = 5 + HITS * 2;
-const SPEC = { sedan: { hs: 1.1 }, taxi: { hs: 1.1 }, kei: { hs: 1.14, d1: .75 }, coupe: { hs: 1.0 }, super: { hs: 1.12, d0: -.55, d1: .78 }, superF: { hs: 1.12, d0: -.55, d1: .78 } };
+const SPEC = { sedan: { hs: 1.1 }, taxi: { hs: 1.1 }, kei: { hs: 1.14, d1: .75 }, van: { hs: 1.72, d0: .55, d1: 1.5 }, coupe: { hs: 1.0 }, super: { hs: 1.12, d0: -.55, d1: .78 }, superF: { hs: 1.12, d0: -.55, d1: .78 } };
 // Tags every corner with its part (aP + 8 × part) and cuts out copies of the parts that can fly off.
 export function dissect(g, kind) {
   const S = { d0: -.62, d1: .62, ...SPEC[kind] }, P = g.attributes.position.array, ix = [...g.index.array], nv = P.length / 3, root = new Int32Array(nv).map((_, i) => i), find = i => { while (root[i] !== i) i = root[i] = root[root[i]]; return i; }, at = new Map();
