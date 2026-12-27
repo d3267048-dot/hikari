@@ -33,6 +33,8 @@ vec2 sky(vec3 w){ vec2 u=(w.xz+368.)/736.; if(u.x<.002||u.y<.002||u.x>.998||u.y>
 vec3 fog(vec3 c,vec3 w){ vec3 d=w-cameraPosition; float l=length(d); d/=l; float dy=1.-uNight,lf=l*uFogD,f=1.-exp(-lf*sqrt(lf));
   float g=max(dot(d,uSunL),0.); g*=g*g; float lw=.76*l/(l+50.)*dy; // thin haze first drains colour, then covers
   c=mix(c,mix(vec3(dot(c,vec3(.33))),uFog,.55),lw*.62); vec3 fc=mix(uFog,uGlow,g*.8); float sunAir=dy*uShOn*(1.-.75*uRain)*l/(l+19.);
+  float scatter=smoothstep(.3,.92,dot(d,uSunL))*sunAir;
+  c+=scatter*vec3(.23,.135,.046)*(1.-clamp(c,0.,1.));
   c=mix(c,uGlow*1.09,g*sunAir*.56);
   c+=vec3(.26,.127,.035)*g*g*g*sunAir; return mix(c,fc,f);}
 vec3 warm(vec3 w){ float d=length((w-uWarm.xyz)*vec3(1.,1.25,1.)); return vec3(1.,.60,.27)*uNight*uPw*.66*smoothstep(uWarm.w,uWarm.w*.25,d); }
@@ -207,7 +209,17 @@ export function foliageMaterial(tex, dk) {
         float d=dot(n,uSun),sh=shadow(vW+n*.25,n); float planes=d+(t.g-.72)*.78;
         float lit=(.17+.51*smoothstep(-.08,.05,planes)+.32*smoothstep(.50,.63,planes))*mix(.36,1.,sh);
         vec3 c=b*(mix(uGnd,uSky,n.y*.5+.5)*(1.16+.20*n.y)+uSunCol*lit*1.16); c+=b*vec3(.025,.13,.12)*(1.-lit)*(1.-uNight);
-        vec3 vd=normalize(vW-cameraPosition); c+=b*uGlow*pow(max(dot(vd,uSun),0.),3.)*.6*(1.-uNight)*(.4+.6*sh);
+        vec3 vd=normalize(vW-cameraPosition);
+        // Sunlit edges of leaf clusters above cool, jade-coloured undersides.
+        float green=smoothstep(.01,.12,vC.g-vC.r);
+        float back=max(dot(vd,uSun),0.);
+        float sunward=smoothstep(.18,.85,back);
+        float thin=smoothstep(.52,.78,t.g)*(1.-smoothstep(.83,.99,t.a));
+        float day=(1.-uNight)*(1.-uRain);
+        c*=mix(vec3(1.),vec3(.76,.98,1.12),green*(1.-lit)*day);
+        c+=b*uGlow*back*back*back*.52*day*(.4+.6*sh);
+        c+=vec3(.38,.31,.073)*green*day*sh*(.35+.65*sunward)*smoothstep(.25,.55,planes)*(.3+thin);
+        c+=vec3(.11,.042,.035)*(1.-green)*day*sh*smoothstep(.55,.78,planes);
         c+=b*vec3(.16,.13,.16)*(1.-lit)*(1.-uNight)*step(vC.g*1.02,vC.b)*step(vC.b,vC.r); c+=b*cityTint(vW)*uNight*.38*exp(-max(vW.y,0.)*.12); c=mix(c,vec3(dot(c,vec3(.34,.5,.16)))*vec3(.92,.94,1.12),.38*uNight);
         gl_FragColor=vec4(fog(c,vW),1.); }`,
   });
@@ -284,7 +296,7 @@ export function charMaterial(own) {
         if(uArt>.5 && uGhost<.05){
           float edge=smoothstep(.62,.72,1.-max(dot(n,vd),0.));
           float key=smoothstep(.10,.38,d)*mix(.42,1.,sw0);
-          c+=edge*mix(vec3(.26,.18,.09)*key*(1.-uRain),vec3(.085,.13,.24)*smoothstep(.0,.5,n.y),uNight);
+          c+=edge*mix(vec3(.30,.205,.104)*key*(1.-uRain),vec3(.085,.13,.24)*smoothstep(.0,.5,n.y),uNight);
           c+=vec3(.052,.067,.105)*smoothstep(.25,.4,n.y)*(1.-smoothstep(.11,.38,lum0(c)));
         } c+=rim*(uGlow*.22*(1.-uNight)*smoothstep(-.2,.6,d)+uLamp*.28*ll);
         { float dl=(1.-smoothstep(.12,.42,uSun.y))*(1.-smoothstep(.6,1.,uNight)); if(dl>.01){ vec3 sd=normalize(vec3(uSun.x,.18,uSun.z)); c+=uGlow*vec3(1.1,.78,.60)*dl*smoothstep(.54,.62,1.-max(dot(n,vd),0.))*smoothstep(.05,.35,dot(n,sd))*(.35+.65*smoothstep(-.2,.7,dot(-vd,sd))); } }

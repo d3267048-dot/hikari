@@ -357,6 +357,54 @@ export function buildWorld(scene, renderer, kit, onStep) {
         g.box(px,2.3,pz+s*.073,.055,1.1,.035,{c:hex(0x374659)});
         g.box(px,3.02,pz+s*.07,1.65,.045,.04,{c:hex(0x39475c)});
       } g.box(a, 4.1, Z + 28.2, 18.6, .3, 2.6, { l: L.metal, c: hex(0x9aa0a4) }); g.box(a, .2, Z + 28.2, 17, .7, 2.2, { c: C.dark }); } solid(X, Z + 28.2, 59, 3, 5); spot('train', X + 4, Z + 23.5, 1.05); spot('start', X + 4, Z + 12);
+      // A separate seed keeps the rest of the town identical for both players.
+      const garden=rng(44891);
+      function island(x,z,scale,kind,species){
+        const r=1.36, stone=hex(0x958475);
+        g.cyl(x,.15,z,r,.34,{seg:16,c:stone,l:L.stone,us:2.6});
+        g.cyl(x,.49,z,r+.07,.105,{seg:16,c:hex(0xdcc8a0)});
+        g.cyl(x,.595,z,r-.14,.025,{seg:16,c:hex(0x524331)});
+        solid(x,z,2.39,2.39,.61); solid(x,z,.65,.65,6);
+        grove.add(garden,x,.59,z,scale,kind,species);
+        for(let i=0;i<7;i++){
+          const a=i*TAU/7,dx=Math.cos(a),dz=Math.sin(a),q=.87+garden()*.15;
+          lv.clump(garden,x+dx*q,.8,z+dz*q,.55,.29,.55,9,.32,C.deep[0],C.green[1],TL.leaf);
+          lv.tuft(garden,x+dx,.67,z+dz,.62,.52,TL.flower);
+          const d=1.75+garden()*1.55;
+          lv.flat(garden,x+dx*d,.17+i*.001,z+dz*d,.55+garden()*.7,kind==='pink'?TL.petals:TL.fallen,kind==='pink'?[1,.86,.91]:[.7,.65,.32]);
+        }
+      }
+      island(X-2.45,Z+10.4,1.29,'green',6);
+      island(X+12.25,Z+13.1,1.19,'deep',5);
+      island(X+13.35,Z+.05,1.05,'pink',8);
+      // Lacquered posts, braided ropes and hooked lamps run along the plaza edges.
+      function alley(x,z,side){
+        const iron=hex(0x363243), gold=hex(0xe1ac5c);
+        for(let j=0;j<4;j++){
+          const t=z+j*1.42;
+          g.cyl(x,.15,t,.094,.82,{c:C.post,seg:8,l:L.wood});
+          g.cyl(x,.90,t,.108,.10,{c:iron});
+          g.cyl(x,1,t,.09,.045,{c:gold});
+          if(j)for(let k=0;k<5;k++){
+            const end=u=>[x,.79-.115*4*u*(1-u),t-1.42+u*1.42];
+            g.beam(end(k/5),end((k+1)/5),.041,hex(0xf1d8a7));
+          }
+        }
+        solid(x,z+2.13,.19,4.42,1.04);
+        g.cyl(x,.15,z,.062,4.59,{c:iron});
+        g.cyl(x,.15,z,.155,.5,{c:iron,r2:.11});
+        g.cyl(x,3.31,z,.09,.095,{c:gold});
+        const arc=t=>[x+side*.57*(1-Math.cos(t)),4.74+.57*Math.sin(t),z];
+        for(let i=0;i<10;i++)g.beam(arc(i*Math.PI/10),arc((i+1)*Math.PI/10),.073,iron);
+        const a=x+side*1.14;
+        g.cyl(a,4.48,z,.33,.26,{r2:.072,c:iron,seg:12});
+        g.cyl(a,4.24,z,.155,.24,{r2:.23,c:hex(0xffdfa2),k:3});
+        g.cyl(a,4.19,z,.161,.06,{c:gold});
+        light(a,4.32,z,[1,.69,.34],2.25,0,0);
+        light(a,4.2,z,[1,.75,.38],2.6,7,.65);
+        banner(x,z,4.0,side,1);
+      }
+      alley(X-2.0,Z+.14,1); alley(X+10.45,Z+5.52,-1);
       // Ume's noodle shop, open towards the square
       { const r = -Math.PI / 2, rx = X + 21, rz = Z + 3; prop('ramenA', rx, rz, r, .15); solid(rx + 1.1, rz + .55, .95, 6.7, 1.15); solid(rx + 2.4, rz, 4.4, 7.8, 4.4); for (const s of [-1, 1]) solid(rx - .7, rz + s * 3.8, 7.6, .3, 4); solid(rx, rz, 9, 7.8, .5, 6.2); for (let i = 0; i < 5; i++) solid(rx - 1.98, rz - 2.9 + i * 1.12, .34, .34, .8, .2);
         for (const o of [-3.1, -1.05, 1.05, 3.1]) light(rx - 5.1, 3.1, rz + o, [1, .42, .22], 1.3, 3.4, .5); for (const o of [-2.4, 0, 2.4]) light(rx - 1.1, 2.9, rz + o, [1, .78, .45], 1.7, 3.6, 0); light(rx + 2, 2.6, rz - 1, [1, .72, .4], 2.4, 0, 0); wallSign(rx - 5.0, 4.35, rz, 3, 4.6, 1.15, SIGN.h[0]); prop('catA', rx - 1.0, rz + 3.0, 2.2, 1.46); spot('ume', rx + .1, rz + .2, .56, -1.57); spot('seat', rx - 1.98, rz - .66, .2, 1.57); spot('ramen', rx - 1.2, rz, 1.5); }
