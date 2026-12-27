@@ -44,7 +44,7 @@ vec3 cityTint(vec3 w){ vec3 a=vec3(1.,.55,.25),b=vec3(1.,.42,.32),c=vec3(.28,.62
 
 // Streets that bend and climb. The city is laid out on straight lines for the game itself; only the picture is curved:
 // nothing changes next to the camera, and the further a street runs, the more it turns and rises.
-const BA = 11, BK = .0182, HA = 3.3, HX = .0236, HZ = .0205, REACH = 230;
+const BA = 0, BK = .0182, HA = 0, HX = .0236, HZ = .0205, REACH = 230;
 const BEND = `uniform vec4 uBd,uCurve; uniform float uElevation; float hill(vec2 p){ float e=max(abs(p.x),abs(p.y)); return uBd.w*${HA.toFixed(2)}*sin(p.x*${HX}+.7)*sin(p.y*${HZ}+1.1)*smoothstep(10.,52.,abs(p.y-120.))*smoothstep(48.,105.,length(p-vec2(0.,-165.)))*(1.-smoothstep(296.,362.,e)); }
   vec2 bow(vec2 p){ return ${BA.toFixed(2)}*vec2(sin(p.y*${BK}+1.3),sin(p.x*${BK}*.9+.5)); } vec2 bowd(vec2 p){ return ${BA.toFixed(2)}*${BK}*vec2(cos(p.y*${BK}+1.3),.9*cos(p.x*${BK}*.9+.5)); }
   vec2 far(vec2 q){ return q*min(1.,${REACH.toFixed(1)}/max(length(q),1.)); }
