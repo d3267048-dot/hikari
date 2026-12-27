@@ -52,7 +52,7 @@ function oakCrown(o, tile, seed) {
       const e = V3((X - cx) / (o.H * .42), (Y - cy) / (o.H * .3), (Z - cz) / (o.H * .42)), nn = V3(nx, ny, nz).multiplyScalar(.8).add(e.multiplyScalar(.45)); nn.y += .10; nn.normalize(); const sh = clamp(.30 + ny * .26 + (Y - lo) / (top - lo) * .42 + (R() - .5) * .16, .08, 1), i0 = p.length / 3;
       for (const [E, G] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { p.push(X + (t.x * co + b.x * si) * E + (b.x * co - t.x * si) * G, Y + (t.y * co + b.y * si) * E + (b.y * co - t.y * si) * G, Z + (t.z * co + b.z * si) * E + (b.z * co - t.z * si) * G); n.push(nn.x, nn.y, nn.z); u.push(...tileUV(tile, E * .5 + .5, G * .5 + .5)); c.push(sh, sh, sh); } ix.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3); } });
     const g = new THREE.BufferGeometry(); for (const [k, a, s] of [['position', p, 3], ['normal', n, 3], ['uv', u, 2], ['color', c, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, s)); g.setIndex(ix); return g; };
-  return [mk(10.5, .92, 1), mk(4.6, 1.35, 0)];
+  return [mk(9.2, .96, 1), mk(4.4, 1.36, 0), mk(1.7, 1.9, 0)];
 }
 function woodGeometry(o) { if (o.big) return oakWood(o);
   const g = new THREE.BufferGeometry(), n = o.v.length / 3, ix = []; for (let i = 0; i < o.f.length; i += 4) { const [a, b, c, d] = o.f.slice(i, i + 4); ix.push(a, b, c, a, c, d); }
@@ -83,7 +83,7 @@ export class Grove {
     for (const [k, l] of Object.entries(by)) { const wood = k[0] === 'w' && k.length === 2, m = l[0].m, kind = l[0].kind, geo = wood ? this.woodG[m] : this.crownG[k] ??= crownGeometry(kinds[m], LOOKS[kind][0], 7 + m), mat = wood ? this.wood : this.mat[kind === 'pink' || kind === 'maple' ? kind : 'leaf'];
       const lod = geo.map(g => { const o = new THREE.InstancedMesh(g, mat, l.length); o.setColorAt(0, new THREE.Color(1, 1, 1)); o.frustumCulled = false; o.count = 0; o.renderOrder = wood ? -4 : -3; G.add(o); return o; }); this.im.push({ l, lod, wood }); }
   }
-  cull(cam, dist, near = 42) { for (const k of this.im) { const n = [0, 0, 0]; for (const t of k.l) { if (t.dead) continue; const dx = t.x - cam.x, dz = t.z - cam.z, d = Math.hypot(dx, dz); if (d > dist + 20 || !sees(dx, dz, (t.m > 4 ? 8 : 5) * t.s)) continue; const q = k.wood && d > 80 ? 2 : d > near ? 1 : 0, m = k.lod[q]; m.setMatrixAt(n[q], t.m4); m.setColorAt(n[q]++, COL.setRGB(...(k.wood ? BARK[t.kind] : t.c))); } k.lod.forEach((m, q) => sendInst(m, n[q])); } }
+  cull(cam, dist, near = 42) { for (const k of this.im) { const n = [0, 0, 0]; for (const t of k.l) t.d = (t.x - cam.x) ** 2 + (t.z - cam.z) ** 2; k.l.sort((a, b) => a.d - b.d); /* near ones first: they hide the rest */ for (const t of k.l) { if (t.dead) continue; const dx = t.x - cam.x, dz = t.z - cam.z, d = Math.hypot(dx, dz); if (d > dist + 20 || !sees(dx, dz, (t.m > 4 ? 8 : 5) * t.s)) continue; const q = Math.min(k.lod.length - 1, d > (k.wood ? 80 : 85) ? 2 : d > near ? 1 : 0), m = k.lod[q]; m.setMatrixAt(n[q], t.m4); m.setColorAt(n[q]++, COL.setRGB(...(k.wood ? BARK[t.kind] : t.c))); } k.lod.forEach((m, q) => sendInst(m, n[q])); } }
 }
 const COL = new THREE.Color();
 
