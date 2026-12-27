@@ -2,11 +2,12 @@
 import * as THREE from 'three';
 import { rng, clamp, lerp, TAU, hex } from './util.js';
 import { U, V3, signMaterial } from './gfx.js';
-import { H, N, O, C, ROAD, WET, WOOD, PINK, WATER, CITY, PLACE, FALL, DECK, ROADS, POOL, inCity, land, slope, at, noise, deckAt } from './terrain.js';
+import { H, N, O, C, ROAD, WET, WOOD, PINK, WATER, CITY, PLACE, FALL, DECK, ROADS, POOL, FARM, inCity, land, slope, at, noise, deckAt } from './terrain.js';
 
 // icon, colour and name of every kind of shop
 export const TRADE = { food: ['Продукты', '#2f8f5a', '食'], arms: ['Оружейная', '#b8352e', '刀'], pharm: ['Аптека', '#2f78b8', '薬'], cafe: ['Кафе', '#c8702a', '茶'], garage: ['Автосервис', '#4a4a58', '車'], inn: ['Гостиница', '#8a4a9a', '宿'] };
 const PIC = { food: '🛒', arms: '⚔️', pharm: '💊', cafe: '🍜', garage: '🔧', inn: '🛏️' }; export const pic = t => PIC[t];
+import { rural } from './rural.js';
 export const SHOPS = [], SITES = []; // SITES: named places for the map, also inside the city
 
 export function furnish(ctx) {
@@ -65,8 +66,10 @@ export function furnish(ctx) {
     // the strange light over the cape
     const c = POI.cape, m = new THREE.Mesh(new THREE.PlaneGeometry(2, 1).translate(0, .5, 0), new THREE.ShaderMaterial({ uniforms: { uNight: U.uNight, uTime: U.uTime }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false, vertexShader: `varying vec2 v; void main(){ v=uv; vec3 o=modelMatrix[3].xyz; vec2 d=normalize(cameraPosition.xz-o.xz); float l=length(cameraPosition.xz-o.xz); gl_Position=projectionMatrix*viewMatrix*vec4(o+vec3(d.y,0.,-d.x)*position.x*(1.1+l*.004)+vec3(0.,position.y*230.,0.),1.); }`, fragmentShader: `uniform float uNight,uTime; varying vec2 v; void main(){ float x=abs(v.x*2.-1.); float a=(1.-smoothstep(.12,.2,x))*1.1+pow(1.-x,3.)*.45; a*=(1.-v.y*v.y)*smoothstep(.12,.5,uNight)*(.86+.14*sin(uTime*2.3)); gl_FragColor=vec4(mix(vec3(.16,.95,.88),vec3(.8,1.,.98),1.-smoothstep(.0,.12,x))*a,1.); }` })); m.position.set(c.x, c.h, c.z); m.frustumCulled = false; m.renderOrder = 62; G.add(m); }
 
+  LD.country = rural({ G, land: LD, prop, solid, props, glow, lamps, loot, POI, wire, shopAt });
+
   // ---------- woods, single trees, bushes, stones ----------
-  const pads = Object.values(PLACE).filter(p => p.r), free = (x, z, r) => at(ROAD, x, z) > r + 1.6 && at(WET, x, z) > 5 && !pads.some(p => Math.hypot(x - p.x, z - p.z) < p.r + 3); let n = 0; for (let z = O + 20; z < -CITY + 700; z += 7.4) for (let x = O + 20; x < 600; x += 7.4) {
+  const pads = Object.values(PLACE).filter(p => p.r), free = (x, z, r) => at(ROAD, x, z) > r + 3.2 && !at(FARM, x, z) && at(WET, x, z) > 5 && !pads.some(p => Math.hypot(x - p.x, z - p.z) < p.r + 3); let n = 0; for (let z = O + 20; z < -CITY + 700; z += 7.4) for (let x = O + 20; x < 600; x += 7.4) {
     const u = x + (R() - .5) * 6.6, v = z + (R() - .5) * 6.6, a = R(), b = R(), s0 = R(); if (inCity(u, v) || (u > 244 && u < 396 && Math.abs(v + 460) < 21) || Math.max(-CITY - u, -CITY - v) < 7) continue; const w = at(WOOD, u, v), h = gy(u, v); if (h < .1) continue; const e = noise(u / 90 + 60, v / 90); if (a < w * .66) { if (!free(u, v, 1)) continue;
       const hi = h > 26 || e > .60; const id = hi ? (b < .82 ? 'cedar' : 'pine') : e < .36 ? (b < .5 ? 'deep3' : b < .75 ? 'pine' : 'green0') : b < .38 ? 'green3' : b < .60 ? 'green0' : b < .74 ? 'deep3' : b < .84 ? 'cedar' : b < .93 ? 'maple1' : 'pink1'; W.add(id, u, v, id === 'cedar' ? .8 + s0 * .75 : id === 'pine' ? 1 + s0 * .7 : (1.25 + s0 * .8) * (b > .2 && b < .212 ? 2.4 : 1), { brk: 1 }); n++; }
     else if (a > .985 && w < .3 && free(u, v, 2) && h < 60) { W.add(['green3', 'pink0', 'pink1', 'deep3', 'pine', 'maple1'][b * 6 | 0], u, v, 1.3 + s0 * .9, { brk: 1 }); n++; }

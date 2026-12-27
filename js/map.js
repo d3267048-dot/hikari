@@ -57,6 +57,8 @@ export function drawWorld(size, city) { // size in pixels; city(g, t, k) paints 
 export function icon(g, x, y, s, r) { g.fillStyle = '#fff8ea'; g.strokeStyle = s.c; g.lineWidth = r * .24; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#2a1424'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${r * 1.1}px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`; g.fillText(s.ic, x, y + r * .08); g.textBaseline = 'alphabetic'; }
 export function pin(g, x, y, col, r = 9) { g.fillStyle = col; g.strokeStyle = '#2a1424'; g.lineWidth = r * .28; g.beginPath(); g.arc(x, y - r * 1.5, r, Math.PI * .82, Math.PI * .18); g.lineTo(x, y); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#fff8ea'; g.beginPath(); g.arc(x, y - r * 1.5, r * .36, 0, 7); g.fill(); }
 
+// the painted map: the real world photographed from above at a slant (bake.py), so high things lean north by F metres per metre
+export const F = .62; export async function loadMap(size, plain) { try { const r = await fetch('models/atlas.webp' + (window.VER || '')); if (!r.ok) throw 0; const b = await createImageBitmap(await r.blob(), size ? { resizeWidth: size, resizeHeight: size, resizeQuality: 'high' } : undefined), k = b.width / (END - O); return { c: b, k, t: v => (v - O) * k, F }; } catch { return plain(); } }
 // full-screen sheet; d: { map, state(), toggle(x, z, r, colour), clear() }
 export class Atlas {
   constructor(d) {
@@ -66,14 +68,15 @@ export class Atlas {
     const cols = this.e.querySelector('.cols5'); PINS.forEach((k, i) => { const b = document.createElement('button'); b.style.background = k; b.setAttribute('aria-label', 'Цвет отметки ' + (i + 1)); b.className = i ? '' : 'on'; b.onclick = () => { this.col = k; cols.querySelectorAll('button').forEach(q => q.classList.toggle('on', q === b)); }; cols.append(b); });
     this.e.querySelector('[data-in]').onclick = () => { this.zoom(1.5); this.draw(); }; this.e.querySelector('[data-out]').onclick = () => { this.zoom(1 / 1.5); this.draw(); }; this.e.querySelector('[data-me]').onclick = () => { const { P: p } = d.state(); this.x = p.x; this.z = p.z; this.s = Math.max(this.s, 1.1); this.draw(); }; this.e.querySelector('[data-wipe]').onclick = () => { d.clear(); this.draw(); }; new ResizeObserver(() => this.draw()).observe(c);
   }
-  world(px, py) { return [this.x + (px - this.w / 2) / this.s, this.z + (py - this.h / 2) / this.s]; }
-  zoom(f, px = this.w / 2, py = this.h / 2) { const [a, b] = this.world(px, py); this.s = clamp(this.s * f, Math.min(this.w, this.h) / (END - O) * .95, 4); const [u, v] = this.world(px, py); this.x += a - u; this.z += b - v; }
+  world(px, py, flat) { const x = this.x + (px - this.w / 2) / this.s, z0 = this.z + (py - this.h / 2) / this.s; let z = z0; if (!flat) for (let i = 0; i < 6; i++) z = z0 + this.rise(x, z); return [x, z]; }
+  rise(x, z) { return this.d.map()?.F && !inCity(x, z) ? Math.max(0, land(x, z)) * F : 0; } // metres a point of the ground is shifted up on the slanted picture
+  zoom(f, px = this.w / 2, py = this.h / 2) { const [a, b] = this.world(px, py, 1); this.s = clamp(this.s * f, Math.min(this.w, this.h) / (END - O) * .95, 4); const [u, v] = this.world(px, py, 1); this.x += a - u; this.z += b - v; }
   open() { this.e.hidden = false; const { P } = this.d.state(); this.s = Math.max(innerWidth/(END-O),Math.min(innerWidth/1280,innerHeight/1000));
     this.x = clamp(-225,P.x-innerWidth*.32/this.s,P.x+innerWidth*.32/this.s);
     this.z = clamp(-140,P.z-innerHeight*.32/this.s,P.z+innerHeight*.32/this.s); this.draw(); }
   draw() {
     if (this.e.hidden) return; const c = this.c, D = Math.min(devicePixelRatio, 2.5), w = this.w = c.clientWidth, h = this.h = c.clientHeight; if (!w) return; if (c.width !== Math.round(w * D)) c.width = Math.round(w * D); if (c.height !== Math.round(h * D)) c.height = Math.round(h * D); const g = this.g, s = this.s, st = this.d.state(), M = this.d.map(), half = [w / 2 / s, h / 2 / s]; for (const [a, i] of [['x', 0], ['z', 1]]) this[a] = (END - O) / 2 < half[i] ? (O + END) / 2 : clamp(this[a], O + half[i], END - half[i]);
-    const X = v => (v - this.x) * s + w / 2, Y = v => (v - this.z) * s + h / 2; g.setTransform(D, 0, 0, D, 0, 0); g.fillStyle = '#134060'; g.fillRect(0, 0, w, h); g.imageSmoothingQuality = 'high'; g.drawImage(M.c, X(O), Y(O), (END - O) * s, (END - O) * s);
+    const X = v => (v - this.x) * s + w / 2, Y = v => (v - this.z) * s + h / 2, Q = (x, z) => Y(z - this.rise(x, z)); g.setTransform(D, 0, 0, D, 0, 0); g.fillStyle = '#134060'; g.fillRect(0, 0, w, h); g.imageSmoothingQuality = 'high'; g.drawImage(M.c, X(O), Y(O), (END - O) * s, (END - O) * s);
     const taken=[];
     const label=(n,x,y,f=14,col='#fff',optional=false)=>{
       g.font='700 '+f+'px Rubik, sans-serif';
@@ -86,9 +89,9 @@ export class Atlas {
     };
     let near=null,nd=20;
     const r=clamp(6+s*3,7,13), dots=[], labels=[];
-    if(st.goal)taken.push([X(st.goal.x),Y(st.goal.z)-22,55]);
+    if(st.goal)taken.push([X(st.goal.x),Q(st.goal.x,st.goal.z)-22,55]);
     for(const o of [...SITES].sort((a,b)=>(a.k==='shop')-(b.k==='shop'))){
-      const x=X(o.x),y=Y(o.z);
+      const x=X(o.x),y=Q(o.x,o.z);
       if(x<-20||y<-20||x>w+20||y>h+20)continue;
       if(dots.some(([u,v])=>Math.hypot(x-u,y-v)<2*r+4))continue;
       if(s<1.2 && o.k==='shop' && dots.some(([u,v])=>Math.hypot(x-u,y-v)<44))continue;
@@ -96,12 +99,12 @@ export class Atlas {
       if(this.hover){const d=Math.hypot(this.hover[0]-x,this.hover[1]-y);if(d<nd){nd=d;near=o;}}
       if(s>(o.k==='place'?1.05:1.65))labels.push([o.n,x,y+r+16]);
     }
-    if(s<1.65)for(const [n,x,z] of st.zones)label(n,X(x),Y(z),clamp(12+s*5,13,19),'#fff',true);
+    if(s<1.65)for(const [n,x,z] of st.zones)label(n,X(x),Q(x,z),clamp(12+s*5,13,19),'#fff',true);
     for(const [n,x,y] of labels)label(n,x,y,13,'#fff8e9',true);
-    for (const [x, z, on] of st.beacons) { g.save(); g.translate(X(x), Y(z)); g.rotate(Math.PI / 4); g.fillStyle = on ? '#ffd03a' : '#5a3a58'; g.strokeStyle = '#fff8ea'; g.lineWidth = 2; g.fillRect(-6, -6, 12, 12); g.strokeRect(-6, -6, 12, 12); g.restore(); }
-    for (const [x, z, c2] of st.pins) { pin(g, X(x), Y(z), c2, 9); if (s > .5) label(Math.round(dist2(x, z, st.P.x, st.P.z)) + ' м', X(x), Y(z) + 15, 12); } if (st.goal) { const x = X(st.goal.x), y = Y(st.goal.z); const glow=g.createRadialGradient(x,y,0,x,y,50);
+    for (const [x, z, on] of st.beacons) { g.save(); g.translate(X(x), Q(x, z)); g.rotate(Math.PI / 4); g.fillStyle = on ? '#ffd03a' : '#5a3a58'; g.strokeStyle = '#fff8ea'; g.lineWidth = 2; g.fillRect(-6, -6, 12, 12); g.strokeRect(-6, -6, 12, 12); g.restore(); }
+    for (const [x, z, c2] of st.pins) { pin(g, X(x), Q(x, z), c2, 9); if (s > .5) label(Math.round(dist2(x, z, st.P.x, st.P.z)) + ' м', X(x), Q(x, z) + 15, 12); } if (st.goal) { const x = X(st.goal.x), y = Q(st.goal.x, st.goal.z); const glow=g.createRadialGradient(x,y,0,x,y,50);
       glow.addColorStop(0,'#ff3d97bf');glow.addColorStop(1,'#ff3d9700');
       g.fillStyle=glow;g.fillRect(x-50,y-50,100,100);g.strokeStyle = '#ff4f9a'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 15, 0, 7); g.stroke(); g.fillStyle = '#ff4f9a'; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); label('Задание', x, y - 23, 17, '#ffabd5'); }
-    if (st.M) { g.fillStyle = st.M.c; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(X(st.M.x), Y(st.M.z), 6.5, 0, 7); g.fill(); g.stroke(); } g.save(); g.translate(X(st.P.x), Y(st.P.z)); g.rotate(-st.P.r + Math.PI); g.fillStyle = '#fff'; g.strokeStyle = '#2a1424'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, -14); g.lineTo(10, 11); g.lineTo(0, 5); g.lineTo(-10, 11); g.closePath(); g.fill(); g.stroke(); g.restore(); if (near) label(near.n, X(near.x), Y(near.z) - r - 8, 16, '#ffd03a');
+    if (st.M) { g.fillStyle = st.M.c; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(X(st.M.x), Q(st.M.x, st.M.z), 6.5, 0, 7); g.fill(); g.stroke(); } g.save(); g.translate(X(st.P.x), Q(st.P.x, st.P.z)); g.rotate(-st.P.r + Math.PI); g.fillStyle = '#fff'; g.strokeStyle = '#2a1424'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, -14); g.lineTo(10, 11); g.lineTo(0, 5); g.lineTo(-10, 11); g.closePath(); g.fill(); g.stroke(); g.restore(); if (near) label(near.n, X(near.x), Q(near.x, near.z) - r - 8, 16, '#ffd03a');
   }
 }

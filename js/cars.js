@@ -3,10 +3,26 @@ import * as THREE from 'three';
 import { rng, clamp, hex, mul, TAU, lerp, damp, dampAng, dist2, sees, weld } from './util.js';
 import { carMaterial, U } from './gfx.js';
 import { painted, solidCar } from './props.js';
+import { ROADS, land, deckAt, inCity } from './terrain.js';
 import { collide, parked, P, HALF, breakAt, thinHit, floorAt, waterAt } from './world.js';
 import { dissect, Rows, BEND, fresh, wound } from './carbody.js';
 
 const PAINT = 1, LIGHT = 2, GLASS = 3, OFF = 1.25, RAD = .95, INER = 1.8;
+// ---------- loops through the country: closed lines, both ways; some also pass through the city streets ----------
+function loops() {
+  const pts = (i, a, b) => { const p = ROADS[i].p, N = ([x, z]) => p.reduce((m, q, k) => { const d = Math.hypot(q.x - x, q.z - z); return d < m[0] ? [d, k] : m; }, [1e9, 0])[1], s = N(a), e = N(b), o = []; for (let k = s; s < e ? k <= e : k >= e; k += s < e ? 1 : -1) o.push([p[k].x, p[k].z, Math.min(2.1, ROADS[i].w * .52)]); return o; };
+  const street = (x0, z0, x1, z1) => { const l = Math.hypot(x1 - x0, z1 - z0), n = Math.round(l / 4), o = []; for (let i = 0; i <= n; i++) o.push([lerp(x0, x1, i / n), lerp(z0, z1, i / n), LANE]); return o; };
+  const A = [...pts(2, [-396, -44], [-480, 204]), ...pts(1, [-480, 204], [-516, -588]), ...pts(0, [-516, -588 + 10], [-396, -44])];
+  const B = [...pts(0, [-372, -41], [200, -372]), ...street(200, -364, 200, -48), ...street(192, -40, -362, -40)];
+  const D = [...pts(0, [170, -560], [205, -446]), ...pts(13, [205, -446], [402, -482]), ...pts(4, [402, -482], [330, -604]), ...pts(3, [330, -604], [170, -560])];
+  const out = []; for (const [i, raw, gap] of [[0, A, 78], [1, B, 72], [2, D, 80]]) for (const back of [0, 1]) {
+    let q = back ? raw.slice().reverse() : raw; for (let it = 0; it < 3; it++) q = q.map((p, k) => { const a = q[(k + q.length - 1) % q.length], b = q[(k + 1) % q.length]; return [0, 1, 2].map(j => (a[j] + p[j] * 2 + b[j]) / 4); });
+    const n = q.length, S = [0]; for (let k = 0; k < n; k++) S.push(S[k] + Math.hypot(q[(k + 1) % n][0] - q[k][0], q[(k + 1) % n][1] - q[k][1])); const L = S[n], M = Math.floor(L / 2), T = new Float32Array(M * 6); let k = 0;
+    for (let m = 0; m < M; m++) { const s = m / M * L; while (S[k + 1] < s) k++; const a = q[k], b = q[(k + 1) % n], c = q[(k + n - 1) % n], d = q[(k + 2) % n], t = (s - S[k]) / (S[k + 1] - S[k] || 1), hx = d[0] - c[0], hz = d[1] - c[1], l = Math.hypot(hx, hz) || 1, x = lerp(a[0], b[0], t), z = lerp(a[1], b[1], t), w = lerp(a[2], b[2], t), px = x + hz / l * w, pz = z - hx / l * w; T.set([px, pz, inCity(px, pz) ? 0 : Math.max(land(px, pz), deckAt(px, pz, 99)) + .05, Math.atan2(hx, hz), hz / l, -hx / l], m * 6); }
+    for (let it = 0; it < 6; it++) for (let m = 0; m < M; m++) T[m * 6 + 2] = (T[(m + M - 1) % M * 6 + 2] + T[m * 6 + 2] * 2 + T[(m + 1) % M * 6 + 2]) / 4;
+    out.push({ i: i * 2 + back, T, M, L, gap }); }
+  return out;
+}
 export const COLS = [0xe8e4dc, 0xc83a34, 0x3a6ab0, 0x2c2c34, 0x8ab0a8, 0xe0b048, 0x7a7e88, 0x4a7a58, 0xd8885c].map(h => new THREE.Color(...hex(h))); const TAXI = new THREE.Color(...hex(0xf0b820)), V = 9, CAP = 110, KINDS = ['sedan', 'kei', 'taxi', 'coupe', 'super', 'superF', 'van'], SUPER = 4, HOT = [1, 5, 2, 8, 0, 3]; // super: Demid's own model, superF: its light copy for the distance
 // Straight + semicircle = nine blocks. Keep the two axes half a block apart.
 const LANE = 2.8, LEG = 2 * HALF, STRAIGHT = LEG - Math.PI * LANE;
@@ -16,6 +32,7 @@ export class Cars {
     const R = rng(31), rows = this.rows = new Rows(), bd = { glsl: BEND, tex: rows.t }, a = carMaterial(false, bd), b = carMaterial(true, bd); this.im = KINDS.map(k => { const g0 = k.startsWith('super') ? solidCar('c/' + k) : weld(painted('p/' + k), ['position', 'normal', 'color', 'aP'], THREE.BufferGeometry, THREE.BufferAttribute), info = dissect(g0, k), g = info.g, dent = new THREE.InstancedBufferAttribute(new Float32Array(CAP), 1), m = new THREE.InstancedMesh(g.setAttribute('aD', dent), a, CAP), o = new THREE.InstancedMesh(g, b, CAP); m.setColorAt(0, COLS[0]); o.instanceMatrix = m.instanceMatrix; m.frustumCulled = o.frustumCulled = false; o.layers.enable(3) /* the near ones cast shadows */; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m, o); return { m, o, dent, info, n: 0 }; });
     this.list = parked.map((p, i) => ({ id: i, x: p.x, z: p.z, r: p.r, v: 0, kind: (q => q < .16 ? SUPER : q < .42 ? 3 : q < .72 ? 0 : 1)(R()), c: R.int(0, COLS.length - 1), drv: null, hp: 100, dm: null, tilt: 0, hx: p.x, hz: p.z, hr: p.r })); for (let i = 0; i < 16; i++) this.list.push({ id: parked.length + i, off: true, half: i % 2, born: 0, x: 0, z: 0, r: 0, v: 0, kind: 0, c: 0, drv: null, hp: 100, dm: null, tilt: 0 }); // spare bodies for cars taken out of the traffic
     this.slots = []; for (const vert of [1, 0]) for (let line = 0; line < 10; line++) { if ((vert && line === 6) || (!vert && line === 6)) continue; for (const d of [-1, 1]) for (let k = 0; k < 9; k++) for (const o of [0, -11.5, 11.5]) if (R() < (o ? .36 : .85)) this.slots.push({ vert, a: (line - 4.5) * P, d, k: k + o / 80, kind: R() < .3 ? 2 : R() < .2 ? SUPER : R() < .3 ? 3 : (q => q < .52 ? 0 : q < .70 ? 6 : 1)(R()), c: R.int(0, COLS.length - 1), x: 0, z: 0, r: 0, lag: 0, sp: 1, gone: 0 }); }
+    const city = this.slots.length; for (const w of loops()) { const n = Math.floor(w.L / w.gap); for (let k = 0; k < n; k++) { const kind = (q => q < .34 ? 6 : q < .60 ? 1 : q < .82 ? 0 : q < .92 ? 3 : 2)(R()); this.slots.push({ way: w, at0: (k + R() * .55) / n * w.L, kind, c: R.int(0, COLS.length - 1), x: 0, z: 0, y: 0, gp: 0, gr: 0, r: 0, lag: 0, sp: 1, gone: 0, vert: 2, a: w.i, dir: 0, k: 0, d: 1 }); } } this.city = city;
     this.slots.forEach((s,i) => {
       s.index = i;
       s.careful = i % 4 !== 0;
@@ -28,7 +45,7 @@ export class Cars {
   traffic(t) {
     this.t = t;
     for (const s of this.slots) {
-      const travel = V * (t - s.lag);
+      const travel = V * (t - s.lag); if (s.way) { this.ride(s, travel); continue; }
       let phase = posMod(travel + s.phase + (STRAIGHT - LEG) / 2, 2 * LEG);
       // A blocked street shortens this lap. Rejoin the return lane at the same point.
       if (s.cut && phase % LEG >= STRAIGHT - s.cut + Math.PI * LANE) {
@@ -49,9 +66,25 @@ export class Cars {
       s.spin = (travel / .34) % TAU;
     }
   }
+  // a car on a country loop: its place comes from world time, like in the city
+  ride(s, travel) {
+    const w = s.way, q = s.q = posMod(travel + s.at0, w.L), f = q / w.L * w.M, i = Math.floor(f) % w.M, j = (i + 1) % w.M, t = f - Math.floor(f), T = w.T, a = i * 6, b = j * 6, sh = s.shift || 0; let dr = T[b + 3] - T[a + 3]; if (dr > Math.PI) dr -= TAU; else if (dr < -Math.PI) dr += TAU;
+    s.x = lerp(T[a], T[b], t) + T[a + 4] * sh; s.z = lerp(T[a + 1], T[b + 1], t) + T[a + 5] * sh; s.y = lerp(T[a + 2], T[b + 2], t); s.gp = Math.atan2(T[b + 2] - T[a + 2], w.L / w.M); s.r = T[a + 3] + dr * t + (s.steer || 0); s.on = !s.gone; s.spin = travel / .34 % TAU;
+    // inside the city it counts as one of the street's own cars, so they keep their distance
+    if (inCity(s.x, s.z) && Math.abs(dr) < .004) { const sn = Math.round(Math.sin(s.r)), cs = Math.round(Math.cos(s.r)); s.vert = cs ? 1 : 0; s.dir = cs || sn; s.a = cs ? Math.round((s.x - LANE * s.dir) / 40) * 40 : Math.round((s.z + LANE * s.dir) / 40) * 40; const u = s.dir * (cs ? s.z : s.x) + STRAIGHT / 2; s.route = posMod(s.dir > 0 ? u : u + LEG, 2 * LEG); } else { s.vert = 2; s.a = w.i; s.dir = 0; s.route = -1; }
+  }
+  // host only: brakes for people, wrecks and the car ahead; passes a wreck when the other lane is free
+  watch(s, ps, dt) {
+    const sn = Math.sin(s.r), cs = Math.cos(s.r); let speed = 1, side = 0; const see = (o, reach, half) => { const dx = o.x - s.x, dz = o.z - s.z, f = dx * sn + dz * cs; return f > .5 && f < reach && Math.abs((o.y || 0) - s.y) < 3.5 && Math.abs(dx * cs - dz * sn) < half ? f : 0; };
+    for (const p of ps) if (p.car < 0 && !p.fly && !p.down && s.careful) { const f = see(p, 15, 1.6); if (f) { speed = Math.min(speed, clamp((f - 2.9) / 10)); if (f < 3.6) s.wait = 2.2; } }
+    for (const o of this.slots) if (o !== s && o.on && Math.abs(o.x - s.x) < 14 && Math.abs(o.z - s.z) < 14 && Math.cos(o.r - s.r) > .3) { const f = see(o, 12, 1.9); if (f) speed = Math.min(speed, clamp((f - 5.6) / 6)); }
+    let wreck = 0; for (const c of this.list) if (!c.off && Math.abs(c.v || 0) < 5) { const f = see(c, 17, 2.6 + (s.shift ? 1.8 : 0)); if (f && (!wreck || f < wreck)) wreck = f; }
+    if (wreck) { const free = !this.slots.some(o => o !== s && o.on && Math.cos(o.r - s.r) < 0 && see(o, 46, 5.6)) && !ps.some(p => see(p, 24, 5.6)); if (free || s.shift < -2) side = -4.1; if (s.shift > -2.4) speed = Math.min(speed, clamp((wreck - 6.5) / 8, side ? .16 : 0, 1)); else speed = Math.min(speed, .6); }
+    s.wait = Math.max(0, s.wait - dt); if (s.wait) speed = 0; const old = s.shift, prev = s.sp; s.shift = damp(old, side, side ? 1.9 : 1.1, dt); if (Math.abs(s.shift) < .02 && !side) s.shift = 0; s.steer = damp(s.steer, clamp((s.shift - old) / Math.max(.001, dt * 9), -.32, .32), 6, dt); if (Math.abs(s.steer) < .002) s.steer = 0; s.sp = damp(prev, speed, speed < prev ? 7 : 1.5, dt); if (Math.abs(s.sp - speed) < .004) s.sp = speed; if (s.sp < 1) s.lag += (1 - s.sp) * dt; if (s.sp < 1 || s.sp !== prev || old !== s.shift) s.chg = 1;
+  }
   canTake(s, p) {
     return s?.on && s.sp < .12 && p.car < 0 && !p.bike && !p.down && !p.fly &&
-      Math.abs(p.y) < 1.3 && dist2(s.x,s.z,p.x,p.z) < 3.25;
+      Math.abs(p.y - (s.y || 0)) < 1.6 && dist2(s.x,s.z,p.x,p.z) < 3.25;
   }
   // Host only. Keep following distances along the route even through the hairpin.
   flow(dt, ps) {
@@ -72,6 +105,7 @@ export class Cars {
         }
         continue;
       }
+      if (s.way) { this.watch(s, ps, dt); continue; }
       const sn = s.vert ? 0 : s.dir, cs = s.vert ? s.dir : 0;
       const u = s.route % LEG, straight = !s.cut && u < STRAIGHT && u > 1;
       let speed = straight ? 1 : .56, target = 0, obstacle = Infinity, lateral = 0, width = 0;
@@ -153,7 +187,7 @@ export class Cars {
     }
   }
   // a car from the traffic becomes a real one the moment something touches it
-  free(s, mine) { if (!s.on) return null; const sp = this.list.filter(c => c.id >= parked.length && c.half === (this.guest ? 1 : 0)), o = sp.find(c => c.off) || sp.filter(c => !c.drv && dist2(c.x,c.z,s.x,s.z)>55).sort((a, b) => a.born - b.born)[0]; if (!o) return null; Object.assign(o, { y: 0, gp: 0, gr: 0, vy: 0, air: 0, wet: 0, off: false, born: this.t, x: s.x, z: s.z, r: s.r, kind: s.kind, c: s.c, vx: Math.sin(s.r) * V * s.sp, vz: Math.cos(s.r) * V * s.sp, w: 0, v: V * s.sp, hp: 100, dm: null, dead: 0, drv: null, awake: 1, tx: undefined, sm: 0 }); s.gone = this.t + 45; s.on = false; this.onFree?.(s.index,o); return o; }
+  free(s, mine) { if (!s.on) return null; const sp = this.list.filter(c => c.id >= parked.length && c.half === (this.guest ? 1 : 0)), o = sp.find(c => c.off) || sp.filter(c => !c.drv && dist2(c.x,c.z,s.x,s.z)>55).sort((a, b) => a.born - b.born)[0]; if (!o) return null; Object.assign(o, { y: s.y || 0, gp: s.gp || 0, gr: 0, vy: 0, air: 0, wet: 0, off: false, born: this.t, x: s.x, z: s.z, r: s.r, kind: s.kind, c: s.c, vx: Math.sin(s.r) * V * s.sp, vz: Math.cos(s.r) * V * s.sp, w: 0, v: V * s.sp, hp: 100, dm: null, dead: 0, drv: null, awake: 1, tx: undefined, sm: 0 }); s.gone = this.t + 45; s.on = false; this.onFree?.(s.index,o); return o; }
   // lies the car onto the ground under its four wheels; dt 0 puts it there at once
   settle(c, dt, own) {
     const s = Math.sin(c.r), k = Math.cos(c.r), y = (c.y ||= 0) + .9, F = (o, e) => floorAt(c.x + s * o + k * e, c.z + k * o - s * e, y), f = F(1.35, 0), b = F(-1.35, 0), l = F(0, -.8), r = F(0, .8); let h = (f + b) / 2; const pt = clamp(Math.atan2(f - b, 2.7), -.7, .7), rt = clamp(Math.atan2(r - l, 1.6), -.6, .6), q = dt ? 1 - Math.exp(-12 * dt) : 1; c.gp = (c.gp || 0) + (pt - (c.gp || 0)) * q; c.gr = (c.gr || 0) + (rt - (c.gr || 0)) * q;

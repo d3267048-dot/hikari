@@ -8,7 +8,8 @@ import { drawWorld } from './map.js';
 import { furnish, shopSigns, BOARDS, timetable, SHOPS, SITES, TRADE, pic } from './places.js';
 export { SHOPS, SITES, TRADE };
 import { packs, packed, pixels } from './bc.js';
-import { land, slope, inCity, deckAt, region, shape, WATER, PLACE, O as LO, END } from './terrain.js';
+import { land, slope, inCity, deckAt, region, shape, WATER, PLACE, O as LO, END, shoreE, shoreS } from './terrain.js';
+import { JETTY } from './rural.js';
 import { bendPoint, L, SIGN, V3, U, worldMaterial, buildingMaterial, contactMaterial, lineMaterial, foliageMaterial, waterMaterial, signMaterial, signTexture, GlowBatch, makeSky, quality } from './gfx.js';
 
 export const P = 80, N = 9, HALF = 360, RW = 8; // pitch, blocks per side, half size, half road width
@@ -606,7 +607,7 @@ export function buildWorld(scene, renderer, kit, onStep) {
   // Reflective rails at the waterfront ends, clear of the piers and country exits.
   for (const alongX of [true,false]) for (let i=0;i<=N;i++) {
     if (i===6) continue;
-    const a=i*P-HALF, edge=E-.64;
+    const a=i*P-HALF, edge=E-.64; if ((alongX ? shoreS(a) : shoreE(a)) > 12) continue; // the street runs down to the beach
     const rail=(u,y,w,h,d,c)=>{
       const x=alongX?a+u:edge, z=alongX?edge:a+u;
       g.box(x,y,z,alongX?w:d,h,alongX?d:w,{c:hex(c),ink:false});
@@ -621,7 +622,8 @@ export function buildWorld(scene, renderer, kit, onStep) {
   }
   g.box(-E, -3, 120, .8, 2.95, 14, { l: L.stone, us: 4 });
   g.box(E + 1, -3, 0, 2, 3.2, 2 * E, { l: L.stone, us: 4 }); g.box(0, -3, E + 1, 2 * E, 3.2, 2, { l: L.stone, us: 4 }); const boat = (x, z, r, k) => { const c = Math.cos(r), sn = Math.sin(r), P = (a, y, b) => [x + a * c + b * sn, y - 1.4, z - a * sn + b * c], col = R.pick([hex(0xf4f0e8), hex(0x3a78b0), hex(0xd05a48)]), H = [[-3.4, .9, 0], [-3.2, 1.25, .2], [0, 1.45, .1], [2.4, 1.1, .3], [4.2, .05, .7]]; for (let i = 0; i < 4; i++) for (const e of [-1, 1]) { const a = H[i], b = H[i + 1], q = [P(b[0], .9 + b[2], e * b[1]), P(a[0], .9 + a[2], e * a[1]), P(a[0], -.2, e * a[1] * .6), P(b[0], -.2, e * b[1] * .6)]; if (e < 0) q.reverse(); g.quad(...q, [sn * e, .2, c * e], [[0, 0], [1, 0], [1, 1], [0, 1]], col, L.plain); const d = [P(a[0], .75 + a[2], e * a[1]), P(b[0], .75 + b[2], e * b[1]), P(b[0], .75 + b[2], 0), P(a[0], .75 + a[2], 0)]; if (e < 0) d.reverse(); g.quad(...d, [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], hex(0xd8a870), L.wood); } const [bx, by, bz] = P(-.8, .8, 0); g.box(bx, by, bz, 1.8, 1.3, 1.6, { c: hex(0xf8f4ec) }); g.box(bx, by + 1.3, bz, 2.2, .15, 2, { c: col }); if (k) g.cyl(...P(.8, .8, 0), .07, 5.5, { c: hex(0xb87848), seg: 5 }); };
-  for (const z of [-230, -90, 10, 70]) { g.box(E + 13, -.35, z, 26, .3, 3.2, { l: L.wood, us: 3, c: hex(0xffd0a0) }); solid(E + 13, z, 26, 3.2, .25, -.3); for (let k = 0; k < 6; k++) for (const s of [-1, 1]) g.cyl(E + 2 + k * 4.8, -3, z + s * 1.7, .16, 3.6, { l: L.wood, seg: 6 }); boat(E + 8, z + 5.2, .1, 1); boat(E + 19, z - 5, 3.2, 0); boat(E + 20, z + 5.4, .3, R() < .5); light(E + 2, 2.4, z, [1, .75, .45], 2, 6, 1); } for (let k = 0; k < 14; k++) boat(E + 50 + R() * 90, R.range(-300, 300), R() * 6, 1); const rim = g.mesh(wm); G.add(rim); 
+  for (const [x0, z0, x1, z1] of JETTY) { const w = Math.abs(x1 - x0) || 7, d = Math.abs(z1 - z0) || 7, x = (x0 + x1) / 2, z = (z0 + z1) / 2, al = w > d, n = Math.ceil((al ? w : d) / 9); for (let i = 0; i < n; i++) { const o = ((i + .5) / n - .5) * (al ? w : d), a = (al ? w : d) / n; g.box(x + (al ? o : 0), -7, z + (al ? 0 : o), al ? a : w, 8.1, al ? d : a, { l: L.concrete, us: 5, c: hex(0xe6ddcc) }); } solid(x, z, w, d, 8.1, -7); }
+  for (const z of [-230, -90, 10, 70]) { const E = HALF + RW + Math.max(0, shoreE(z) - 9); g.box(E + 13, -.35, z, 26, .3, 3.2, { l: L.wood, us: 3, c: hex(0xffd0a0) }); solid(E + 13, z, 26, 3.2, .25, -.3); for (let k = 0; k < 6; k++) for (const s of [-1, 1]) g.cyl(E + 2 + k * 4.8, -3, z + s * 1.7, .16, 3.6, { l: L.wood, seg: 6 }); boat(E + 8, z + 5.2, .1, 1); boat(E + 19, z - 5, 3.2, 0); boat(E + 20, z + 5.4, .3, R() < .5); light(E + 2, 2.4, z, [1, .75, .45], 2, 6, 1); } for (let k = 0; k < 14; k++) boat(E + 118 + R() * 60, R.range(-300, 300), R() * 6, 1); const rim = g.mesh(wm); G.add(rim); 
   const LD = new Land(G, grove, props.mat, solid); ponds.length = 0; for (const o of parks) { LD.pond(...o); } furnish({ G, land: LD, put, prop: (k, x, z, r, y, s) => props.add(k, x, y, z, r, s), solid, props, glow, lamps, loot, kit, POI, wire }); townShops(kit, light, grove); ponds.push(...LD.ponds); LD.water(); shopSigns(G);
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(signs.p, 3)); sg.setAttribute('normal', new THREE.Float32BufferAttribute(signs.n, 3)); sg.setAttribute('uv', new THREE.Float32BufferAttribute(signs.u, 2)); sg.setAttribute('color', new THREE.Float32BufferAttribute(signs.c, 3)); sg.setIndex(signs.i); const sm = new THREE.Mesh(sg, signMaterial(signTex)); sm.frustumCulled = false; G.add(sm);
   const wl = new THREE.BufferGeometry(); wl.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3)); const wm2 = lineMaterial(); const wmesh = new THREE.LineSegments(wl, wm2); wmesh.frustumCulled = false; wmesh.renderOrder = 2; G.add(wmesh);
