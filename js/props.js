@@ -1,6 +1,6 @@
 // Everything modelled in Blender with the shared palette: street furniture, weapons, the coupe, four houses.
 import * as THREE from 'three';
-import { loadPack, hex, TAU, sees } from './util.js';
+import { loadPack, hex, TAU, sees, sendInst } from './util.js';
 import { buildingMaterial, V3 } from './gfx.js';
 
 let J, get, tex; export const geo = {};
@@ -39,7 +39,7 @@ export class Props {
   add(k, x, y, z, r = 0, s = 1) { (this.by[k] ??= []).push({ x, y, z, m: new THREE.Matrix4().makeRotationY(r).scale(V3(s, s, s)).setPosition(x, y, z), c: .94 + ((x * 7.3 + z * 3.1) % 1 + 1) % 1 * .12 }); this.n++; }
   addM(k, x, z, m) { (this.by[k] ??= []).push({ x, y: m.elements[13], z, m, c: 1 }); }
   build(G) { const mat = this.mat; this.im = Object.entries(this.by).map(([k, l]) => { const lod = [geo[k], farCopy(geo[k], .018)].map(g => { const m = new THREE.InstancedMesh(g, mat, l.length); m.setColorAt(0, new THREE.Color(1, 1, 1)); m.count = 0; m.frustumCulled = false; m.renderOrder = -6.5; G.add(m); return m; }); return { l, lod, d: SEE[k] || 70, r: BIG[k] || 3, cast: CAST.test(k), k }; }); }
-  cull(cam, dist) { const q = Math.min(1, dist / 340); for (const k of this.im) { const n = [0, 0], far = k.d * q; for (const o of k.l) { if (o.dead) continue; const dx = o.x - cam.x, dz = o.z - cam.z, d = Math.hypot(dx, dz); if (d > far) continue; if (!sees(dx, dz, k.r)) continue; const i = d > 30 + k.r * 2 ? 1 : 0, m = k.lod[i]; m.setMatrixAt(n[i], o.m); m.setColorAt(n[i]++, COL.setRGB(o.c, o.c, o.c)); } k.lod.forEach((m, i) => { m.count = n[i]; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }); } }
+  cull(cam, dist) { const q = Math.min(1, dist / 340); for (const k of this.im) { const n = [0, 0], far = k.d * q; for (const o of k.l) { if (o.dead) continue; const dx = o.x - cam.x, dz = o.z - cam.z, d = Math.hypot(dx, dz); if (d > far) continue; if (!sees(dx, dz, k.r)) continue; const i = d > 30 + k.r * 2 ? 1 : 0, m = k.lod[i]; m.setMatrixAt(n[i], o.m); m.setColorAt(n[i]++, COL.setRGB(o.c, o.c, o.c)); } k.lod.forEach((m, i) => sendInst(m, n[i])); } }
 }
 const COL = new THREE.Color();
 export { TAU };
