@@ -84,7 +84,7 @@ export class Grove {
     const w = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); w.needsUpdate = true; this.wood = buildingMaterial(w); this.list = []; this.mat = { pink: foliageMaterial(tex, [.88, .68, .80]), leaf: foliageMaterial(tex, [.56, .70, .66]), maple: foliageMaterial(tex, [.74, .38, .34]) }; this.sh = leafShadow(tex); this.im = []; this.woodG = kinds.map(woodGeometry); this.crownG = {}; this.tex = tex;
   }
   crown(m, kind) { return crownGeometry(kinds[m], LOOKS[kind][0], 7 + m); }
-  add(R, x, y, z, s, kind, sp) { let m = kind === 'pink' ? R.pick([0, 1, 4, 0, 1]) : kind === 'maple' ? R.pick([1, 4]) : R.pick(kind === 'deep' ? [9, 10, 7, 9, 10, 5] : [5, 6, 7, 8, 5, 7]); if (sp) m = sp; if (BIG.includes(m)) s *= .82; const [, cs] = LOOKS[kind]; this.list.push({ x, y, z, s, m, kind, r: R() * TAU, c: R.pick(cs) }); }
+  add(R, x, y, z, s, kind, sp) { let m = kind === 'pink' ? R.pick([0, 1, 4, 3, 12, 8, 6]) : kind === 'maple' ? R.pick([1, 4]) : R.pick(kind === 'deep' ? [9, 10, 7, 9, 10, 5] : [5, 6, 7, 8, 5, 7]); if (sp) m = sp; if (BIG.includes(m)) s *= .82; const [, cs] = LOOKS[kind]; this.list.push({ x, y, z, s, m, kind, r: R() * TAU, c: R.pick(cs) }); }
   build(G) {
     const by = {}; for (const t of this.list) { t.m4 = new THREE.Matrix4().makeRotationY(t.r).scale(V3(t.s, t.s * (.94 + (t.r % .12)), t.s)).setPosition(t.x, t.y, t.z); (by['w' + t.m] ??= []).push(t); (by[t.kind + t.m] ??= []).push(t); }
     for (const [k, l] of Object.entries(by)) { const wood = k[0] === 'w', m = l[0].m, kind = l[0].kind, geo = wood ? this.woodG[m] : this.crownG[k] ??= crownGeometry(kinds[m], LOOKS[kind][0], 7 + m), mat = wood ? this.wood : this.mat[kind === 'pink' || kind === 'maple' ? kind : 'leaf'];
