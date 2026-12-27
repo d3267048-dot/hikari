@@ -90,7 +90,32 @@ export class Grove {
     for (const [k, l] of Object.entries(by)) { const wood = k[0] === 'w', m = l[0].m, kind = l[0].kind, geo = wood ? this.woodG[m] : this.crownG[k] ??= crownGeometry(kinds[m], LOOKS[kind][0], 7 + m), mat = wood ? this.wood : this.mat[kind === 'pink' || kind === 'maple' ? kind : 'leaf'];
       const lod = geo.map(g => { const o = new THREE.InstancedMesh(g, mat, l.length); o.setColorAt(0, new THREE.Color(1, 1, 1)); o.frustumCulled = false; o.count = 0; o.renderOrder = wood ? -4 : -3; G.add(o); return o; }); this.im.push({ l, lod, wood }); }
   }
-  cull(cam, dist, near = 42) { for (const k of this.im) { const n = [0, 0, 0]; for (const t of k.l) t.d = (t.x - cam.x) ** 2 + (t.z - cam.z) ** 2; k.l.sort((a, b) => a.d - b.d); /* near ones first: they hide the rest */ for (const t of k.l) { if (t.dead) continue; const dx = t.x - cam.x, dz = t.z - cam.z, d = Math.hypot(dx, dz); if (d > dist + 20 || !sees(dx, dz, (t.m > 4 ? 8 : 5) * t.s)) continue; const q = Math.min(k.lod.length - 1, d > (k.wood ? 80 : 85) ? 2 : d > near ? 1 : 0), m = k.lod[q]; m.setMatrixAt(n[q], t.m4); m.setColorAt(n[q]++, COL.setRGB(...(k.wood ? BARK[t.kind] : t.c))); } k.lod.forEach((m, q) => sendInst(m, n[q])); } }
+  cull(cam, dist, near = 42, hidden) {
+    // Crown and trunk share a placement. Test it only once per camera change.
+    const pass = this.pass = (this.pass || 0) + 1, far2 = (dist+20)**2;
+    for (const k of this.im) {
+      const n = [0,0,0], visible = k.visibleList ??= [];
+      visible.length = 0;
+      for (const t of k.l) {
+        if (t.dead) continue;
+        if (t.pass !== pass) {
+          const dx = t.x-cam.x, dz = t.z-cam.z;
+          t.pass = pass;
+          t.d = dx*dx+dz*dz;
+          t.draw = t.d <= far2 && sees(dx,dz,(t.m>4?8:5)*t.s) && !hidden?.(dx,dz,9*t.s,t.y,19*t.s);
+        }
+        if (t.draw) visible.push(t);
+      }
+      visible.sort((a,b)=>a.d-b.d);
+      const limit = k.wood ? 80*80 : 85*85;
+      for (const t of visible) {
+        const q = Math.min(k.lod.length-1, t.d>limit ? 2 : t.d>near*near ? 1 : 0), m = k.lod[q];
+        m.setMatrixAt(n[q], t.m4);
+        m.setColorAt(n[q]++, COL.setRGB(...(k.wood ? BARK[t.kind] : t.c)));
+      }
+      k.lod.forEach((m,q)=>sendInst(m,n[q]));
+    }
+  }
 }
 const COL = new THREE.Color();
 

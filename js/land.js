@@ -85,10 +85,12 @@ class Woods {
   busy(x, z, r) { const i = clamp(Math.floor((x - O) / SQ), 0, NS - 1), j = clamp(Math.floor((z - O) / SQ), 0, NS - 1); for (const t of this.sq[j * NS + i]) if (Math.abs(t.x - x) < r && Math.abs(t.z - z) < r && Math.hypot(t.x - x, t.z - z) < r) return true; return false; }
   // the ones around a point, sorted by kind; the sun shadows ask for them
   around(x, z, r) { for (const k in this.near) this.near[k].length = 0; const i0 = clamp(Math.floor((x - r - O) / SQ), 0, NS - 1), i1 = clamp(Math.floor((x + r - O) / SQ), 0, NS - 1), j0 = clamp(Math.floor((z - r - O) / SQ), 0, NS - 1), j1 = clamp(Math.floor((z + r - O) / SQ), 0, NS - 1); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const t of this.sq[j * NS + i]) if (!t.dead && Math.abs(t.x - x) < r && Math.abs(t.z - z) < r) { const p = this.set[t.id].parts; for (const k of p) this.near[k]?.push(t); } }
-  update(cam, far) {
+  update(cam, far, hidden) {
     const P = this.pool; for (const k in P) P[k].n = 0; const put = (k, t, c, q) => { const p = P[k]; if (p.n >= p.cap) return; const a = p.o.instanceMatrix.array, e = t.m4.elements, o = p.n * 16; for (let i = 0; i < 16; i++) a[o + i] = e[i]; if (q < 1) for (let i = 0; i < 11; i++) a[o + i] *= q; const b = p.o.instanceColor.array, u = p.n * 3; b[u] = c[0]; b[u + 1] = c[1]; b[u + 2] = c[2]; p.n++; }, W1 = [1, 1, 1];
     const ci = Math.floor((cam.x - O) / SQ), cj = Math.floor((cam.z - O) / SQ), n = Math.ceil(far / SQ); for (let j = Math.max(0, cj - n); j <= Math.min(NS - 1, cj + n); j++) for (let i = Math.max(0, ci - n); i <= Math.min(NS - 1, ci + n); i++) { const l = this.sq[j * NS + i]; if (!l.length) continue; const x = O + (i + .5) * SQ - cam.x, z = O + (j + .5) * SQ - cam.z; if (Math.hypot(x, z) > far + 46 || !sees(x, z, 50)) continue;
-      for (const t of l) { if (t.dead) continue; const dx = t.x - cam.x, dz = t.z - cam.z, d = Math.sqrt(dx * dx + dz * dz), S = this.set[t.id]; if (d > far || !sees(dx, dz, S.r * t.s)) continue; const near = d / Math.max(1, t.s * .8), q = near < S.d[0] ? 0 : near < S.d[1] ? 1 : 2, g = d > far - 45 ? (far - d) / 45 : 1, k = S.l[q]; if (q === 2 || !S.bark) put(k[0], t, t.c, g); else { put(k[0], t, S.bark, g); put(k[1], t, t.c, g); } } }
+      for (const t of l) { if (t.dead) continue; const dx = t.x - cam.x, dz = t.z - cam.z, d = Math.sqrt(dx * dx + dz * dz), S = this.set[t.id]; if (d > far || !sees(dx, dz, S.r * t.s)) continue;
+        if (hidden && d > 95 && hidden(dx,dz,Math.max(S.r,9)*t.s,t.y-1,22*t.s+2)) continue;
+        const near = d / Math.max(1, t.s * .8), q = near < S.d[0] ? 0 : near < S.d[1] ? 1 : 2, g = d > far - 45 ? (far - d) / 45 : 1, k = S.l[q]; if (q === 2 || !S.bark) put(k[0], t, t.c, g); else { put(k[0], t, S.bark, g); put(k[1], t, t.c, g); } } }
     for (const k in P) { const { o, n } = P[k]; o.count = n; o.visible = n > 0; if (!n) continue; for (const [a, w] of [[o.instanceMatrix, 16], [o.instanceColor, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * w); a.needsUpdate = true; } }
   }
 }
@@ -112,9 +114,9 @@ export class Land {
       const { x, z, y: fy, w, nx, nz } = FALL, P = [], u = [], ix = [], S = []; for (let k = 13; k >= 1; k--) { const a = k * 8, h = land(x - nx * a, z - nz * a) + .45; S.push([-a, h]); } const top = S.at(-1)[1]; S.push([0, Math.min(top, fy) - .1], [1.6, fy - 1.4], [2.7, fy - 5], [3.4, fy - 12], [3.9, fy - 22], [4.5, WATER - .3]); let v = 0; S.forEach(([a, h], i) => { if (i) v += Math.hypot(a - S[i - 1][0], h - S[i - 1][1]); const k = w * (a < -20 ? .55 : a < 0 ? .7 + a * .0075 : .74 + (fy - h) * .010); for (const e of [-1, 1]) { P.push(x + nx * a + nz * e * k, h, z + nz * a - nx * e * k); u.push(e * .5 + .5, v); } if (i) { const b = i * 2; ix.push(b - 2, b, b - 1, b - 1, b, b + 1); } });
       const f = new THREE.BufferGeometry(); f.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); f.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); f.setIndex(ix); const o = new THREE.Mesh(f, fallMaterial()); o.frustumCulled = false; o.renderOrder = -1.4; this.G.add(o); this.fall = o; }
   }
-  update(cam, dist, near) {
+  update(cam, dist, near, hidden) {
     const out = Math.max(-368 - cam.x, -368 - cam.z, cam.x - 368, cam.z - 368), far = dist * lerp(1, 1.55, quality.open), key = [Math.floor(cam.x / 16), Math.floor(cam.z / 16)].join(); if (key !== this.key) { this.key = key; this.mesh(cam); }
-    this.meadow.update(out > -near, clamp(near * .72, 26, 44)); this.woods.update(cam, out > -dist * .8 ? far : 1); this.fall.visible = Math.hypot(cam.x - FALL.x, cam.z - FALL.z) < 620;
+    this.meadow.update(out > -near, clamp(near * .72, 26, 44)); this.woods.update(cam, out > -dist * .8 ? far : 1, hidden); this.fall.visible = Math.hypot(cam.x - FALL.x, cam.z - FALL.z) < 620;
   }
   mesh(cam) { // coarser squares further away; the finer side of a seam bends to the coarser one, so no gaps show
     const Q = 16, M = (N - 1) / Q, st = (a, b) => { if (a < 0 || b < 0 || a >= M || b >= M) return 1; const x = O + (a + .5) * Q * C - cam.x, z = O + (b + .5) * Q * C - cam.z, d = Math.hypot(x, z); return d < 110 ? 1 : d < 250 ? 2 : 4; }, ix = this.ix; let n = 0; const c0 = (-368 - O) / C, c1 = (368 - O) / C;

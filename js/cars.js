@@ -66,9 +66,22 @@ export class Cars {
   movers() { const l = []; for (const c of this.near) { const s = Math.sin(c.r), k = Math.cos(c.r); if (c.id === undefined) { if (c.on) l.push([c, s * V * c.sp, k * V * c.sp]); } else if (c.drv === 'mate') { if (Math.abs(c.v) > 3) l.push([c, s * c.v, k * c.v]); } else if (c.awake && Math.hypot(c.vx, c.vz) > 3) l.push([c, c.vx, c.vz]); } return l; }
   fix(c) { c.hp = 100; c.dm = null; c.dead = 0; c.last = 1; c.pit = c.rol = c.hev = c.flap = 0; }
   morning(ps) { for (const c of this.list) if (!c.drv && !c.off && c.hp < 60 && !ps.some(p => dist2(c.x, c.z, p.x, p.z) < 80)) { this.fix(c); if (c.id >= parked.length) c.off = true; else { c.x = c.hx; c.z = c.hz; c.r = c.hr; c.y = c.gp = c.gr = c.wet = 0; c.awake = 0; c.tx = undefined; } } }
-  render(cam, dist, glow, night) {
-    for (const i of this.im) i.n = 0; this.near.length = 0; this.rows.begin(); const put = (o, tr) => { const d = dist2(o.x, o.z, cam.x, cam.z); if (d > Math.min(dist, 170) || (d > 22 && !sees(o.x - cam.x, o.z - cam.z, 7))) return; const g = this.im[o.kind === SUPER && d > 26 ? 5 : o.kind === 3 && d > 60 ? 0 : o.kind]; if (g.n >= CAP) return; const y = o.y || 0; this.E.set(-(o.gp || 0), o.r, o.gr || 0); this.Q.setFromEuler(this.E); this.M.compose(this.p.set(o.x, y, o.z), this.Q, this.one); g.m.setMatrixAt(g.n, this.M); g.m.setColorAt(g.n, o.kind === 2 ? TAXI : COLS[o.c]); g.dent.setX(g.n, d < 60 ? this.rows.put(o, g.info) : 0); g.n++; if (d < 60) this.near.push(o);
+  render(cam, dist, glow, night, world) {
+    // Never cull a nearby car, a shadow caster or a vehicle used by the damage system.
+    const eye = world?.cullEye;
+    const hidden = eye && eye.distanceToSquared(cam)<1 ? world.hidden : null;
+    for (const i of this.im) i.n = 0; this.near.length = 0; this.rows.begin(); const put = (o, tr) => { const d = dist2(o.x, o.z, cam.x, cam.z); if (d > Math.min(dist, 170) || (d > 22 && !sees(o.x - cam.x, o.z - cam.z, 7))) return; if (d > 64 && hidden?.(o.x-eye.x,o.z-eye.z,5,(o.y||0)-.1,4.5)) return;
+      const g = this.im[o.kind === SUPER && d > 26 ? 5 : o.kind === 3 && d > 60 ? 0 : o.kind]; if (g.n >= CAP) return; const y = o.y || 0; this.E.set(-(o.gp || 0), o.r, o.gr || 0); this.Q.setFromEuler(this.E); this.M.compose(this.p.set(o.x, y, o.z), this.Q, this.one); g.m.setMatrixAt(g.n, this.M); g.m.setColorAt(g.n, o.kind === 2 ? TAXI : COLS[o.c]); g.dent.setX(g.n, d < 60 ? this.rows.put(o, g.info) : 0); g.n++; if (d < 60) this.near.push(o);
       if (night > .1 && (tr || (o.drv && o.hp > 0)) && d < 150) { const s = Math.sin(o.r), c = Math.cos(o.r), f = o.kind === 1 ? 1.7 : 2.2; for (const e of [-.55, .55]) { const x = o.x + s * f + c * e, z = o.z + c * f - s * e; glow.add(x, y + .68, z, 1, .93, .75, 1.1, 0); glow.add(x, y + .05, z, 1, .9, .7, .35, 2, .68); const rx = o.x - s * f + c * e, rz = o.z - c * f - s * e; glow.add(rx, y + .74, rz, 1, .1, .06, .65, 0); glow.add(rx, y + .05, rz, 1, .1, .06, .3, 2, .74); } glow.add(o.x + s * (f + 4.5), y + .06, o.z + c * (f + 4.5), 1, .9, .65, 4.4, 1); } glow.add(o.x, y + .04, o.z, .34, 0, 0, 2.3, 5); };
-    const near = o => dist2(o.x, o.z, cam.x, cam.z) < 45; for (const f of [1, 0]) { for (const c of this.list) if (!c.off && +near(c) === f) put(c, 0); for (const s of this.slots) if (s.on && +near(s) === f) put(s, 1); if (f) for (const i of this.im) i.o.count = i.n; } for (const i of this.im) { i.m.count = i.n; i.m.instanceMatrix.needsUpdate = i.dent.needsUpdate = true; if (i.m.instanceColor) i.m.instanceColor.needsUpdate = true; } this.rows.end();
+    const near = o => dist2(o.x, o.z, cam.x, cam.z) < 45; for (const f of [1, 0]) { for (const c of this.list) if (!c.off && +near(c) === f) put(c, 0); for (const s of this.slots) if (s.on && +near(s) === f) put(s, 1); if (f) for (const i of this.im) i.o.count = i.n; } for (const i of this.im) { i.m.count = i.n;
+      i.m.visible = i.n > 0;
+      i.o.visible = i.o.count > 0;
+      if (i.n) {
+        for (const a of [i.m.instanceMatrix, i.dent, i.m.instanceColor]) {
+          a.clearUpdateRanges();
+          a.addUpdateRange(0, a.itemSize * i.n);
+          a.needsUpdate = true;
+        }
+      } } this.rows.end();
   }
 }
