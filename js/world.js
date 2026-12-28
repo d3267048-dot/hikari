@@ -143,6 +143,12 @@ export function collide(p, r, y, tall = 1.6) {
 // a street object standing in this circle that gives way at this speed
 export function breakAt(x, z, r, v, y = 0) { let b = null; near(x - r, z - r, x + r, z + r, s => { if (b || !s.brk || s.brk.o.dead || v < s.brk.need || s.y0 > y + 1.5 || s.y1 < y) return; const dx = x - clamp(x, s.x0, s.x1), dz = z - clamp(z, s.z0, s.z1); if (dx * dx + dz * dz < r * r) b = s.brk; }); return b; }
 export const smallSolids = () => solids.filter(s => !s.land && !s.hull && s.x1 - s.x0 < 2.8 && s.z1 - s.z0 < 2.8);
+// how much steeper to look from a point so that low things (tables, stalls, benches) behind the hero do not hide him
+export function overLow(x, y, z, ux, uz, k0, D) {
+  let up = 0; near(Math.min(x, x + ux * D), Math.min(z, z + uz * D), Math.max(x, x + ux * D), Math.max(z, z + uz * D), s => {
+    if (s.hull || s.vx || s.y1 > y + 1.1 || s.y0 > y) return; let a = 0, b = D; for (const [o, d, p, q] of [[x, ux, s.x0 - .3, s.x1 + .3], [z, uz, s.z0 - .3, s.z1 + .3]]) { if (Math.abs(d) < 1e-6) { if (o < p || o > q) return; continue; } const m = (p - o) / d, n = (q - o) / d; a = Math.max(a, Math.min(m, n)); b = Math.min(b, Math.max(m, n)); }
+    if (a < b && b > .7 && y + k0 * a < s.y1 + .25) up = Math.max(up, Math.min(1.25, (s.y1 + .25 - y) / Math.max(a, .7) - k0)); }); return up;
+}
 // distance along a ray to the first solid (camera and line of sight)
 export function rayHit(ox, oy, oz, dx, dy, dz, max, thick = 0, fine = 0) {
   let best = max; near(Math.min(ox, ox + dx * max), Math.min(oz, oz + dz * max), Math.max(ox, ox + dx * max), Math.max(oz, oz + dz * max), s => {
