@@ -8,7 +8,6 @@ const L = [
   { k: 'jump', t: 'Двойной прыжок', pc: '<kbd>Пробел</kbd>, и в воздухе ещё раз <kbd>Пробел</kbd>', tc: '«Прыжок», и в воздухе ещё раз «Прыжок»', pad: '<kbd>A</kbd>, и в воздухе ещё раз <kbd>A</kbd>', b: '#tJ', s: 'Здесь воздух держит. Прыгни дважды.', need: 1 },
   { k: 'roll', t: 'Кувырок', pc: 'Правая кнопка мыши или <kbd>C</kbd>', tc: 'Кнопка «Кувырок»', pad: 'Кнопка <kbd>B</kbd>', b: '#tR', s: 'В кувырке тебя не достать.', need: 1 },
   { k: 'wall', t: 'По стене', pc: 'Беги прямо в стену дома, потом держи <kbd>W</kbd>', tc: 'Беги прямо в стену дома и держи круг вверх', pad: 'Беги прямо в стену дома и держи стик вперёд', b: '#stick', s: 'Стены тут тоже дорога. Лезь!', need: 1.1 },
-  { k: 'hook', n: 1, t: 'Крюк', pc: 'Посмотри на край крыши и нажми <kbd>Z</kbd>', tc: 'Поверни камеру на край крыши и нажми «Крюк»', pad: 'Посмотри на край крыши и нажми <kbd>LB</kbd>', b: '#tH', s: 'Видишь значок на крыше? Кидай туда крюк.', need: 1 },
   { k: 'hit', t: 'Удары', pc: 'Левая кнопка мыши четыре раза подряд', tc: '«Удар» четыре раза подряд', pad: '<kbd>X</kbd> четыре раза подряд', b: '#tA', s: 'Теперь кулаки. Бей по воздуху.', need: 4 },
   { k: 'str', n: 1, t: 'Приём', pc: 'Левая кнопка: удар, удар и сразу держи', tc: '«Удар», «Удар» и сразу держи', pad: '<kbd>X</kbd>, <kbd>X</kbd> и сразу держи', b: '#tA', s: 'Последний удар придержи. Увидишь.', need: 1 },
   { k: 'bag', t: 'Рюкзак', pc: 'Открой рюкзак: <kbd>Tab</kbd>. Карта: <kbd>M</kbd>', tc: 'Нажми «Рюкзак» вверху', pad: 'Нажми на правый стик', b: '#tI', s: 'Проверь, что у нас с собой.', need: 1 },
@@ -30,8 +29,8 @@ export class Tutor {
     const w = this.was, act = P.act, fresh = act === 'atk' && (w.act !== 'atk' || P.p < w.p - .05); let v = this.v;
     if (l.k === 'walk' || l.k === 'run') { if (w.x !== undefined) { const d = dist2(P.x, P.z, w.x, w.z); if (d < 1 && (l.k === 'walk' || P.spd > 7.4)) v += d; } }
     else if (l.k === 'jump') { if (P.air && P.dj) v = 1; } else if (l.k === 'roll') { if (act === 'roll' || act === 'flip') v = 1; } else if (l.k === 'wall') { if (P.wall || P.wr) v += dt; }
-    else if (l.k === 'hook') { if (w.hk && !this.X.hooked()) v = 1; } else if (l.k === 'hit') { if (fresh) v++; } else if (l.k === 'str') { if (P.mv) v = 1; } else if (l.k === 'bag') { if (!this.X.$('#bag').hidden) v = 1; }
-    this.was = { act, p: P.p, x: P.x, z: P.z, hk: this.X.hooked() }; return v;
+    else if (l.k === 'hit') { if (fresh) v++; } else if (l.k === 'str') { if (P.mv) v = 1; } else if (l.k === 'bag') { if (!this.X.$('#bag').hidden) v = 1; }
+    this.was = { act, p: P.p, x: P.x, z: P.z }; return v;
   }
   update(dt) {
     if (this.i < 0) return; const { X } = this, { P, G } = X.who(), l = this.l[this.i]; if (this.v < l.need) this.v = Math.min(l.need, this.see(l, P, dt)); const off = X.quiet() && l.k !== 'bag' || G.fight || G.duel || P.home || P.car >= 0 || P.down; if (this.wait > 0 && !off) this.wait -= dt;

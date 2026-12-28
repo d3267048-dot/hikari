@@ -1,5 +1,5 @@
 // A gamepad speaks the language of the keyboard: every button presses a key the game already knows. In menus the sticks move the focus.
-const DEAD = .22, MAP = { 0: 'Space', 1: 'KeyC', 3: 'KeyE', 4: 'KeyZ', 5: 'KeyV', 6: 'KeyX', 7: 'ShiftLeft', 8: 'KeyM', 9: 'Escape', 10: 'KeyT', 12: 'Digit1', 13: 'KeyQ', 14: 'Digit2', 15: 'Digit3' }; // 2 strikes, 11 opens the backpack
+const DEAD = .22, MAP = { 0: 'Space', 1: 'KeyC', 3: 'KeyE', 5: 'KeyV', 6: 'KeyX', 7: 'ShiftLeft', 8: 'KeyM', 9: 'Escape', 10: 'KeyT', 12: 'Digit1', 13: 'KeyQ', 14: 'Digit2', 15: 'Digit3' }; // 2 strikes, 11 opens the backpack
 export class Pad {
   constructor(X) { this.X = X; this.was = []; this.on = false; this.nav = 0; this.i = -1; this.look = [0, 0]; addEventListener('gamepadconnected', e => { this.i = e.gamepad.index; X.toast('Геймпад подключён. Кнопки смотри в «Управлении»', 4200); }); addEventListener('gamepaddisconnected', () => { this.i = -1; this.free(); }); }
   key(c, d) { dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { code: c, bubbles: true })); }
