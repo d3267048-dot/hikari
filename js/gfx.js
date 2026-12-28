@@ -307,7 +307,7 @@ export function charMaterial(own) {
       transformed=loose(transformed);
       #include <skinning_vertex>
       vSh=transpose(mat3(getBoneMatrix(skinIndex.x)))*uSun; vS=mat3(getBoneMatrix(skinIndex.x))*vS; vN=normalize(mat3(modelMatrix)*objectNormal); vec4 w=modelMatrix*vec4(transformed,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-    fragmentShader: COMMON + `varying vec3 vSh; uniform vec3 uJt[6]; uniform float uHero,uArt,uFm,uWt; varying float vCv; varying vec3 vS; uniform sampler2D uFace,uBody; uniform float uFr,uFlash,uGhost,uDis; uniform vec3 uFlC; uniform vec3 uLamp,uLampD,uFc; varying vec3 vC,vN,vW,vL; varying vec2 vU; varying float vF;
+    fragmentShader: COMMON + `varying vec3 vSh; uniform vec3 uJt[6]; uniform vec4 uDy[3]; uniform float uHero,uArt,uFm,uWt; varying float vCv; varying vec3 vS; uniform sampler2D uFace,uBody; uniform float uFr,uFlash,uGhost,uDis; uniform vec3 uFlC; uniform vec3 uLamp,uLampD,uFc; varying vec3 vC,vN,vW,vL; varying vec2 vU; varying float vF;
       void main(){ vec3 n=normalize(vN); vec3 vd=normalize(cameraPosition-vW); vec3 b=vC; float e=0.;
         if(uDis>0.){ float q=texture(uNoise,vL.xy*.9+vL.z*.4).r; if(q<uDis*.9)discard; e+=smoothstep(uDis*.9+.09,uDis*.9,q)*2.; }
         if(vF>2.5){ b=texture(uBody,vU,uArt<.5&&uGhost<.05?-1.1:0.).rgb; if(vF>3.5&&uFc.z>0.){ vec2 q=(vL.xy-uFc.xy)/uFc.z; vec2 k=vec2(q.x*.25,q.y*.5); vec2 gx=dFdx(k),gy=dFdy(k); if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){ float fi=q.y>.405?uFr:uFm; vec4 t=textureGrad(uFace,vec2(k.x+mod(fi,4.)*.25,k.y+(fi<3.5?.5:0.)),gx,gy); b=mix(b,t.rgb/max(t.a,.001),t.a); } } if(uGhost>.2&&uGhost<.5)e+=smoothstep(.30,.42,min(b.r,b.g)-b.b); } else if(vF>.5&&vU.x>0.&&vU.x<1.&&vU.y>0.&&vU.y<1.){ vec4 t=texture(uFace,vec2((vU.x+(vF>1.5?3.:uFr))*.25,vU.y)); b=mix(b,t.rgb,t.a); if(uGhost>.5)e+=t.a*1.4; else if(uGhost>.2)e+=t.a*smoothstep(.62,.8,max(t.r,t.g))*smoothstep(.12,.3,max(t.r,t.g)-t.b); }
@@ -322,6 +322,11 @@ export function charMaterial(own) {
             float cloth=smoothstep(.86,.94,vL.y)*(1.-smoothstep(1.36,1.41,vL.y))*(1.-smoothstep(.22,.43,lum));
             b+=cloth*(lead?vec3(.016,.059,.139):vec3(.086,.022,.053));
             b+=hair*vec3(.038,.046,.094)*smoothstep(.18,.42,s.y);
+            // dyes from the wardrobe: the painted folds stay, the colour changes
+            float leg=smoothstep(.115,.135,vL.y)*(1.-smoothstep(lead?.95:.845,lead?1.:.865,vL.y))*(1.-smoothstep(.21,.25,abs(vL.x)))*(lead?smoothstep(.05,.10,b.r-b.b)*smoothstep(.10,.2,lum):1.-smoothstep(.3,.42,lum));
+            b=mix(b,uDy[1].rgb*clamp(lum/(lead?.56:.15),.35,1.3),leg*uDy[1].a);
+            b=mix(b,uDy[0].rgb*clamp(.52+lum*3.2,.45,1.4),smoothstep(lead?.79:.845,lead?.81:.865,vL.y)*(1.-smoothstep(1.36,1.41,vL.y))*(1.-smoothstep(.22,.43,lum))*(1.-leg)*uDy[0].a);
+            b=mix(b,uDy[2].rgb*clamp(.5+lum*3.4+smoothstep(.18,.42,s.y)*.35,.4,1.6),hair*uDy[2].a);
             vec2 p=(vL.xy-vec2(0.,lead?1.145:1.12))/(lead?.088:.065);
             float r=length(p),aa=clamp(fwidth(r)*.58,.012,.23);
             float sun=length(p-vec2(0.,.32))-.39;

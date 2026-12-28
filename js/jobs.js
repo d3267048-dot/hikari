@@ -12,7 +12,8 @@ export const JOBS = [
   { k: 'roof', n: 'Гонка: через железную дорогу', way: 3, pay: 25, gold: 18 }, { k: 'thief', n: 'Погоня: последний прыжок', way: 4, pay: 50 }, { k: 'roof', n: 'Гонка: лестница в небо', way: 5, pay: 25, gold: 13 },
   { k: 'drive', n: 'Гонка: кольцо Гаража 88', lap: 0, x: 48, z: 191, pay: 60 }, { k: 'drive', n: 'Гонка: восточный круг', lap: 1, x: 209, z: -49, pay: 70 },
   { k: 'food', n: 'Доставка: лапша Умэ', x: 13, z: -151, pay: 9 }, { k: 'food', n: 'Доставка: чай и лёд', x: -308, z: 47, pay: 9 }, { k: 'arena', n: 'Арена старого парка', x: -80, z: 232, pay: 40 }];
-JOBS.forEach((j, i) => { j.id = i; const w = ROUTES[j.way]; if (w) [j.x, j.y, j.z] = w[0]; SITES.push({ n: j.n, x: j.x, z: j.z, ic: ICON[j.k][0], c: ICON[j.k][1], k: 'job', y: j.y }); });
+JOBS.forEach((j, i) => { j.id = i; const w = ROUTES[j.way]; if (w) [j.x, j.y, j.z] = w[0]; });
+export const markJobs = () => { for (const j of JOBS) SITES.push({ n: j.n, x: j.x, z: j.z, ic: ICON[j.k][0], c: ICON[j.k][1], k: 'job', y: j.y }); };
 const WAVES = [['kage', 'kage', 'kage'], ['runner', 'runner', 'kage', 'kage'], ['guard', 'kage', 'spit', 'kage'], ['mirror', 'runner', 'runner', 'spit'], ['brute', 'guard', 'kage', 'runner']];
 const TAUNTS = ['Не догонишь!', 'Крыши — мой дом!', 'Отстань!', 'Ого, быстрый…'], leap = d => .34 + d * .085;
 

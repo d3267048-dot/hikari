@@ -8,7 +8,7 @@ import { charMaterial, charOutline, carMaterial, V3 } from './gfx.js';
 export const B = { hips: 0, chest: 1, head: 2, aL: 3, fL: 4, aR: 5, fR: 6, tL: 7, sL: 8, oL: 9, tR: 10, sR: 11, oR: 12, w: 13 };
 const REST = [[0, .93, 0, -1], [0, 1.08, 0, 0], [0, 1.43, -.005, 1], [.185, 1.365, 0, 1], [.2, 1.1, 0, 3], [-.185, 1.365, 0, 1], [-.2, 1.1, 0, 5], [.085, .9, 0, 0], [.09, .5, 0, 7], [.09, .1, 0, 8], [-.085, .9, 0, 0], [-.09, .5, 0, 10], [-.09, .1, 0, 11], [-.2, .815, .02, 6]];
 
-class Body {
+export class Body {
   constructor() { this.p = []; this.n = []; this.c = []; this.u = []; this.f = []; this.si = []; this.sw = []; }
   vert(p, n, c, w, uv, f) { this.p.push(p[0], p[1], p[2]); this.n.push(n[0], n[1], n[2]); this.c.push(c[0], c[1], c[2]); this.u.push(uv ? uv[0] : 0, uv ? uv[1] : 0); this.f.push(f || 0); for (let i = 0; i < 4; i++) { this.si.push(w[i] ? w[i][0] : 0); this.sw.push(w[i] ? w[i][1] : 0); } }
   // grid of points -> smooth normals, per-quad colours. rows[r][s] = position, wt[r] = weights, col(r, s) = colour | null
@@ -96,7 +96,8 @@ function heroFace(n, f) {
   const t = new THREE.CanvasTexture(c); t.anisotropy = 8; t.onUpdate = () => { c.width = c.height = 1; t.onUpdate = null; }; return t;
 }
 
-const w1 = b => [[b, 1]], w2 = (a, b, t = .5) => [[a, 1 - t], [b, t]];
+export const w1 = b => [[b, 1]];
+const w2 = (a, b, t = .5) => [[a, 1 - t], [b, t]];
 function buildBody(o) {
   const b = new Body(), R = rng(o.seed || 1), h = v => typeof v === 'number' ? hex(v) : v, skin = h(o.skin || 0xf7d5bd), top = h(o.top || 0x2a2a30), in_ = h(o.inner || o.top || 0xf4f2ee), pants = h(o.pants || 0x333844), hair = h(o.hair || 0x1c1b22), hi = h(o.hairHi || 0x4a4c5e), seg = o.lod ? 10 : 18, st = o.stout || 1;
   const dark = mul(top, .72);
@@ -185,6 +186,8 @@ Object.assign(CAST, {
 
 // ---------- weapons ----------
 const wmat = {}; export const BOWS = new Set(['prism', 'plume', 'amber']);
+// something worn: a painted mesh with its ink outline
+export function dressing(g, line = true) { if (!g.attributes.aP) g.setAttribute('aP', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count), 1)); const o = new THREE.Group(); wmat.a ??= carMaterial(false); wmat.b ??= carMaterial(true); o.add(new THREE.Mesh(g, wmat.a)); if (line) o.add(new THREE.Mesh(g, wmat.b)); return o; }
 export function weapon(kind) {
   if (kind !== 'bat' && kind !== 'katana' && kind !== 'baton') { const g = painted((kind === 'rodA' ? 'p/' : 'w/') + kind), o = new THREE.Group(); wmat.a ??= carMaterial(false); wmat.b ??= carMaterial(true); const bow = BOWS.has(kind); o.add(new THREE.Mesh(g, wmat.a), new THREE.Mesh(g, wmat.b)); o.scale.setScalar(bow ? 1.05 : .98); return o; }
   const b = new Body(), w = w1(0), T = (pts, r, c, s = 7, f = 1) => b.tube(pts, r, c, w, s, f), wood = hex(0xc8935a);
@@ -247,7 +250,7 @@ const LEAP = ['air', 'leap', 'leapS', 'flipS', 'leapI'], TW = new Float32Array(4
 export class Actor {
   constructor(kind) {
     const o = CAST[kind], k = cache[kind] ??= { g: buildBody(o), t: faceTexture(o) }; this.kind = kind; this.o = o; this.g = new THREE.Group(); this.scale = o.scale || 1; this.g.scale.set(this.scale * (o.wide || 1), this.scale, this.scale * (o.wide || 1));
-    this.u = { uHero: { value: kind === 'demid' ? 1 : kind === 'david' ? 2 : 0 }, uFace: { value: k.t }, uFr: { value: 0 }, uFlash: { value: 0 }, uFlC: { value: V3(1, .95, .9) }, uGhost: { value: o.ghost ? 1 : o.zomb ? .3 : 0 }, uDis: { value: 0 }, uLamp: { value: V3() }, uLampD: { value: V3(0, 1, 0) }, uArt: { value: 0 }, uFc: { value: V3(0, 0, 0) }, uFm: { value: 0 }, uSw: { value: V3() }, uWt: { value: 0 }, uJt: { value: [0, 1, 2, 3, 4, 5].map(() => V3(0, -9, 0)) } }; this.sw = V3(); this.mood = 'calm'; this.lk = 0;
+    this.u = { uHero: { value: kind === 'demid' ? 1 : kind === 'david' ? 2 : 0 }, uFace: { value: k.t }, uFr: { value: 0 }, uFlash: { value: 0 }, uFlC: { value: V3(1, .95, .9) }, uGhost: { value: o.ghost ? 1 : o.zomb ? .3 : 0 }, uDy: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uDis: { value: 0 }, uLamp: { value: V3() }, uLampD: { value: V3(0, 1, 0) }, uArt: { value: 0 }, uFc: { value: V3(0, 0, 0) }, uFm: { value: 0 }, uSw: { value: V3() }, uWt: { value: 0 }, uJt: { value: [0, 1, 2, 3, 4, 5].map(() => V3(0, -9, 0)) } }; this.sw = V3(); this.mood = 'calm'; this.lk = 0;
     const rg = this.rig = rigs[kind], RJ = rg ? REST.map((r, i) => [...rg.J[i], r[3]]) : REST; this.y0 = RJ[0][1] + (rg?.up || 0); if (rg?.plain && rg.c) this.u.uBody = { value: rg.c }; if (rg && !rg.plain) { this.u.uBody = { value: rg.c }; this.u.uArt.value = 1; if (rg.fc) { this.u.uFc.value.set(...rg.fc); [4, 6, 8, 11, 9, 12].forEach((b, i) => this.u.uJt.value[i].set(rg.J[b][0], rg.J[b][1] + (i > 3 ? .09 : 0), rg.J[b][2])); } } this.b = RJ.map(([x, y, z, p], i) => { const b = new THREE.Bone(); const q = p < 0 ? [0, 0, 0] : RJ[p]; b.position.set(x - q[0], y - q[1], z - q[2]); return b; }); if (o.arm && !rg) for (const i of [4, 6]) b_len(this.b[i], o.arm); REST.forEach(([, , , p], i) => { if (p >= 0) this.b[p].add(this.b[i]); }); this.g.add(this.b[0]);
     const m = new THREE.SkinnedMesh(k.g, charMaterial(this.u)), l = new THREE.SkinnedMesh(rg?.plain && rg.c ? k.g : k.g.lite || k.g, charOutline(this.u)); this.full = k.g; this.lite = k.g.lite; this.g.add(m, l); this.g.updateMatrixWorld(true); const sk = new THREE.Skeleton(this.b); if (rg?.U) sk.boneInverses.forEach((q, i) => q.multiply(rg.U[i])); /* the sculpt is posed mid-step; U stands it upright */ m.bind(sk); l.bind(sk, m.bindMatrix); m.boundingSphere = l.boundingSphere = new THREE.Sphere(V3(0, 1, 0), 2.2); if (this.lite) this.tiny = k.g.tiny ??= coarse(k.g.lite, .09, THREE.BufferGeometry); if (!o.ghost) { const s = new THREE.SkinnedMesh(this.tiny || k.g, m.material); s.bind(sk, m.bindMatrix); s.boundingSphere = m.boundingSphere; s.layers.set(3); if (rg?.fc) s.layers.enable(5); this.g.add(s); } this.m = m; this.l = l; m.renderOrder = -9; l.renderOrder = -8.5;
     this.r = new Float32Array(42); this.t = new Float32Array(42); this.ph = Math.random() * 6; this.hy = 0; this.hyT = 0; this.tm = Math.random() * 9; this.lean = 0; this.lampT = 0;
@@ -346,13 +349,12 @@ export class Actor {
 }
 const Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), X1 = V3(1, 0, 0);
 function b_len(b, k) { b.position.y *= k; b.children.forEach(c => c.position.y *= k); }
-export { Body, w1 };
 
 // the author's salamander and lake serpent: chains of joints moved by hand-written waves. Same handles as Actor.
 export class Beast {
   constructor(kind) {
     const B = BEAST[kind], J = B.J; this.kind = kind; this.o = {}; this.g = new THREE.Group(); this.scale = kind === 'ser' ? 3.3 : 1.55; this.g.scale.setScalar(this.scale); this.ph = 0; this.tm = Math.random() * 9;
-    this.u = { uHero: { value: 0 }, uFace: { value: faceTexture(CAST.z0) }, uFr: { value: 0 }, uFlash: { value: 0 }, uFlC: { value: V3(1, .95, .9) }, uGhost: { value: 0 }, uDis: { value: 0 }, uLamp: { value: V3() }, uLampD: { value: V3(0, 1, 0) }, uArt: { value: 1 }, uFc: { value: V3() }, uFm: { value: 0 }, uSw: { value: V3() }, uWt: { value: 0 }, uJt: { value: [0, 1, 2, 3, 4, 5].map(() => V3(0, -9, 0)) }, uBody: { value: B.c } };
+    this.u = { uHero: { value: 0 }, uDy: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uFace: { value: faceTexture(CAST.z0) }, uFr: { value: 0 }, uFlash: { value: 0 }, uFlC: { value: V3(1, .95, .9) }, uGhost: { value: 0 }, uDis: { value: 0 }, uLamp: { value: V3() }, uLampD: { value: V3(0, 1, 0) }, uArt: { value: 1 }, uFc: { value: V3() }, uFm: { value: 0 }, uSw: { value: V3() }, uWt: { value: 0 }, uJt: { value: [0, 1, 2, 3, 4, 5].map(() => V3(0, -9, 0)) }, uBody: { value: B.c } };
     this.b = J.map((p, i) => { const b = new THREE.Bone(), q = B.par[i] < 0 ? [0, 0, 0] : J[B.par[i]]; b.position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]); b.rotation.order = 'YXZ'; return b; }); this.b.forEach((b, i) => (B.par[i] < 0 ? this.g : this.b[B.par[i]]).add(b)); this.y0 = this.b[0].position.y; this.z0 = this.b[0].position.z;
     const m = new THREE.SkinnedMesh(B.g, charMaterial(this.u)), l = new THREE.SkinnedMesh(B.lite, charOutline(this.u)); this.full = B.g; this.lite = B.lite; this.g.add(m, l); this.g.updateMatrixWorld(true); const sk = new THREE.Skeleton(this.b); m.bind(sk); l.bind(sk, m.bindMatrix); m.boundingSphere = l.boundingSphere = new THREE.Sphere(V3(0, 1.2, 0), 4); const s = new THREE.SkinnedMesh(B.lite, m.material); s.bind(sk, m.bindMatrix); s.boundingSphere = m.boundingSphere; s.layers.set(3); this.g.add(s); this.m = m; this.l = l; m.renderOrder = -9; l.renderOrder = -8.5; this.t = new Float32Array(J.length * 3); this.r = new Float32Array(J.length * 3);
   }

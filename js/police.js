@@ -2,18 +2,23 @@
 import { clamp, dist2, angDiff } from './util.js';
 import { P as PITCH, rayHit, collide, groundAt, HALF } from './world.js';
 import { POLICE } from './cars.js';
+import { Heli } from './heli.js';
 
 export const COPS = 8000000; const LINE = [0, 1, 2, 3, 4, 5, 7, 8, 9], at = i => (i - 4.5) * PITCH; // streets that carry traffic
 const near = v => LINE.reduce((a, b) => Math.abs(at(b) - v) < Math.abs(at(a) - v) ? b : a);
 export class Police {
   constructor(o) { Object.assign(this, { ...o, heat: 0, lost: 0, cars: [], bust: 0, pull: 0, wait: 0 }); Object.defineProperty(this, 'P', { get: o.hero }); }
   get stars() { return Math.floor(this.heat + 1e-6); }
-  crime(n) { const a = this.stars; if (this.G.fight) n *= .3; this.heat = Math.min(3.4, this.heat + n); this.lost = 0; const b = this.stars; if (b > a) { this.snd.sfx('radio'); this.wait = a ? 1 : 3.5; this.toast(['', 'Кто-то вызвал полицию. Спрячься или убегай', 'Полиция едет по твоему следу', 'Тебя ищет вся полиция города'][Math.min(b, 3)]); } }
+  crime(n) { const a = this.stars; if (this.G.fight) n *= .3; this.heat = Math.min(5.4, this.heat + n); this.lost = 0; const b = this.stars; if (b > a) { this.snd.sfx('radio'); this.wait = a ? 1 : 3.5; this.toast(['', 'Кто-то вызвал полицию. Спрячься или убегай', 'Полиция едет по твоему следу', 'Тебя ищет вся полиция города'][Math.min(b, 3)]); } }
   sees(x, y, z, far) { const P = this.P, dx = P.x - x, dy = P.y + 1.2 - y, dz = P.z - z, l = Math.hypot(dx, dy, dz); return l < far && rayHit(x, y, z, dx / l, dy / l, dz / l, l, .12) > l - 1; }
   call() { // a patrol car starts at a crossing out of sight
     const P = this.P, eye = this.eye(), L = []; for (const i of LINE) for (const j of LINE) { const x = at(i), z = at(j), d = dist2(x, z, P.x, P.z); if (d < 70 || d > 150) continue; const f = (x - eye.x) * eye.fx + (z - eye.z) * eye.fz; if (f > 0 && d < 110) continue; L.push([d, i, j]); } if (!L.length) return; L.sort((a, b) => a[0] - b[0]); const [, i, j] = L[Math.random() * Math.min(4, L.length) | 0];
     const all = this.fleet, half = all.guest ? 1 : 0, c = all.list.find(c => c.off && c.half === half) || all.list.filter(c => c.half === half && !c.drv && !c.ai && dist2(c.x, c.z, P.x, P.z) > 70)[0]; if (!c) return; all.fix(c);
     Object.assign(c, { off: false, kind: POLICE, c: 0, x: at(i), z: at(j), r: Math.atan2(P.x - at(i), P.z - at(j)), y: 0, gp: 0, gr: 0, vy: 0, air: 0, wet: 0, vx: 0, vz: 0, w: 0, v: 0, awake: 1, moved: 1, last: 1, drv: null, tx: undefined, sm: 0, born: all.t, ai: 1 }); all.settle(c, 0); this.cars.push({ c, i, j, pi: i, pj: j, jam: 0, back: 0, far: 0, out: [], hail: 0 });
+  }
+  block() { // two cars across the road ahead of a runaway driver
+    const P = this.P, v = this.fleet.list[P.car], s = Math.hypot(v?.vx || 0, v?.vz || 0); if (s < 9) { this.blockT = 3; return; } const ux = v.vx / s, uz = v.vz / s, X = Math.abs(ux) > Math.abs(uz); let b = null, bd = 1e9; for (const i of LINE) for (const j of LINE) { const x = at(i), z = at(j), dx = x - P.x, dz = z - P.z, f = dx * ux + dz * uz, o = Math.abs(dx * uz - dz * ux); if (f > 75 && f < 190 && o < 22 && f + o * 3 < bd) { bd = f + o * 3; b = [x, z]; } } if (!b) { this.blockT = 4; return; }
+    const all = this.fleet, half = all.guest ? 1 : 0, used = new Set(); let n = 0; for (const o of [-3.1, 3.1]) { const c = all.list.find(c => c.off && c.half === half && !used.has(c)); if (!c) break; used.add(c); all.fix(c); Object.assign(c, { off: false, kind: POLICE, c: 0, x: b[0] + (X ? 0 : o), z: b[1] + (X ? o : 0), r: X ? 0 : Math.PI / 2, y: 0, gp: 0, gr: 0, vy: 0, air: 0, wet: 0, vx: 0, vz: 0, w: 0, v: 0, awake: 1, moved: 1, last: 1, drv: null, tx: undefined, sm: 0, born: all.t, ai: 2 }); all.settle(c, 0); const q = { c, i: near(c.x), j: near(c.z), pi: -1, pj: -1, jam: 0, back: 0, far: 0, out: [], hail: 0 }; this.cars.push(q); this.unload(q); n++; } if (n) this.toast('Впереди полицейский заслон!');
   }
   steer(q, dt) {
     const P = this.P, c = q.c, d = dist2(c.x, c.z, P.x, P.z), sight = d < 34 && this.sees(c.x, (c.y || 0) + 1.4, c.z, 34); let tx, tz;
@@ -28,8 +33,10 @@ export class Police {
   walk(step) { for (const q of this.cars) for (const o of q.out) { const f = this.fallen.get(o.h); if (o.gone) continue; if (f?.hp <= 0 && !(f.scare > this.G.t)) { o.gone = 1; continue; } step(o.h, o.x, o.z, q.c.r, 0, o.y, 'cop'); } }
   update(dt) {
     const P = this.P, G = this.G, list = this.fleet.list; if (P.car >= 0 && list[P.car]?.ai) { list[P.car].ai = 0; this.crime(1.2); this.cars = this.cars.filter(q => q.c.id !== P.car); }
-    if (this.heat <= 0 && !this.cars.length) { this.siren(0); this.hud(); return; } let spot = false, loud = 0; const hunt = this.stars > 0 && !this.off(); this.idle = hunt ? 0 : (this.idle || 0) + dt;
-    if (hunt && Math.max(Math.abs(P.x), Math.abs(P.z)) < HALF + 30 && this.cars.filter(q => !q.done).length < Math.min(2, this.stars - (this.stars < 3 ? 0 : 1)) && (this.wait -= dt) < 0) { this.wait = 9; this.call(); }
+    if (this.heat <= 0 && !this.cars.length) { if (this.heli?.on) { this.heli.update(dt, { on: false, P, night: this.night(), dyn: this.glow(), t: G.t }); this.snd.chop(this.heli.on ? this.heli.near : 0, G.t); } this.siren(0); this.hud(); return; } let spot = false, loud = 0; const hunt = this.stars > 0 && !this.off(); this.idle = hunt ? 0 : (this.idle || 0) + dt;
+    if (hunt && Math.max(Math.abs(P.x), Math.abs(P.z)) < HALF + 30 && this.cars.filter(q => !q.done).length < Math.min(3, this.stars - (this.stars < 3 ? 0 : 1)) && (this.wait -= dt) < 0) { this.wait = this.stars > 3 ? 6 : 9; this.call(); }
+    if (hunt && this.stars > 3 && P.car >= 0 && (this.blockT = (this.blockT ?? 4) - dt) < 0) { this.blockT = 26; this.block(); }
+    this.heli ??= new Heli(this.scene); const eye = this.heli.update(dt, { on: hunt && this.stars > 4, P, night: this.night(), dyn: this.glow(), t: G.t }); this.snd.chop(this.heli.on ? this.heli.near : 0, G.t); if (eye === 'come') { this.toast('Полицейский вертолёт! Прячься под крышей или в тоннеле'); this.snd.sfx('radio'); }
     for (const q of [...this.cars]) { const c = q.c, d = dist2(c.x, c.z, P.x, P.z); if (c.kind !== POLICE || c.off || c.drv) { this.cars.splice(this.cars.indexOf(q), 1); c.ai = 0; continue; }
       if (hunt && c.ai === 1 && c.hp > 0) this.steer(q, dt); else if (c.ai === 1) c.ai = 2; else if (hunt && c.ai === 2 && !q.out.length && !q.done && c.hp > 0) c.ai = 1;
       if (this.sees(c.x, (c.y || 0) + 1.4, c.z, 42) && c.hp > 0) spot = true; for (const o of q.out) { const f = this.fallen.get(o.h); if (!f || o.gone) continue; if (hunt && f.hp > 0 && !f.fly && !(f.scare > G.t) && dist2(f.x, f.z, P.x, P.z) < 30) { if (this.sees(f.x, f.y + 1.6, f.z, 28)) { spot = true; f.mad = Math.max(f.mad || 0, G.t + 5); } } else if (!hunt) f.mad = 0; }
@@ -37,13 +44,14 @@ export class Police {
       if ((this.idle > (this.stars ? 12 : 2) || q.done || (q.stuck || 0) > 3) && d > 75) { c.off = true; c.ai = 0; this.away(c.id); this.cars.splice(this.cars.indexOf(q), 1); continue; }
       if (hunt && c.hp > 0 && !q.done) { loud = Math.max(loud, clamp(1.15 - d / 120)); const s = Math.sin(c.r), k = Math.cos(c.r), b = Math.floor(G.t * 5) % 2; for (const e of [-.42, .42]) { const on = (e > 0) === !!b, x = c.x + k * e - s * .1, z = c.z - s * e - k * .1; if (on) { const l = e > 0 ? [1, .12, .1] : [.15, .3, 1], n = .6 + this.night() * .8; this.glow().add(x, (c.y || 0) + 1.62, z, ...l.map(v => v * n), .9, 0); this.glow().add(x, (c.y || 0) + .05, z, ...l.map(v => v * this.night() * .7), 5, 1); } } } }
     if (hunt) for (const p of this.peds) if (!spot && p.a.kind === 'ped0' && p.a.g.visible && p.id >= 0 && p.id < COPS) { const u = p.a.g.position, f = this.fallen.get(p.id); if (f?.mad > G.t && this.sees(u.x, u.y + 1.6, u.z, 26)) spot = true; }
-    this.siren(loud); this.lost = spot ? 0 : this.lost + dt * this.quiet(); const close = this.cars.some(q => !q.done && dist2(q.c.x, q.c.z, P.x, P.z) < 60); if (this.lost > (!this.stars ? 4 : close ? 14 : 26)) { const a = this.stars; this.heat = Math.max(0, this.heat - dt * (this.stars ? .11 : .2)); if (a && !this.stars) { this.heat = 0; this.fled(); this.toast('Полиция потеряла твой след'); this.snd.sfx('light'); } }
+    if (eye === 'sees') spot = true; const roof = P.y > 5 && P.car < 0 && this.stars < 5; /* nobody looks up */ if (roof && !spot && !this.roofed && this.lost > 1) { this.roofed = 1; this.toast('На крышах тебя быстро теряют из виду'); }
+    this.siren(loud); this.lost = spot ? 0 : this.lost + dt * this.quiet() * (roof ? 2.4 : 1); const close = this.cars.some(q => !q.done && dist2(q.c.x, q.c.z, P.x, P.z) < 60); if (this.lost > (!this.stars ? 4 : close ? 14 : 26)) { const a = this.stars; this.heat = Math.max(0, this.heat - dt * (this.stars ? .11 : .2)); if (a && !this.stars) { this.heat = 0; this.fled(); this.toast('Полиция потеряла твой след'); this.snd.sfx('light'); } }
     // caught: knocked down beside an officer, or boxed in inside a car
     const by = hunt && (this.cars.some(q => q.out.some(o => { const f = this.fallen.get(o.h); return f && !o.gone && dist2(f.x, f.z, P.x, P.z) < 14; }) || q.c.hp > 0 && dist2(q.c.x, q.c.z, P.x, P.z) < 12) || this.peds.some(p => p.a.kind === 'ped0' && p.a.g.visible && dist2(p.a.g.position.x, p.a.g.position.z, P.x, P.z) < 12)); this.bust = P.down && by ? this.bust + dt : 0; if (this.bust > 2.6) this.jail('Тебя задержали');
     const v = P.car >= 0 ? list[P.car] : null; this.pull = hunt && v && Math.abs(v.v || 0) < 1.6 && this.cars.some(q => q.c.hp > 0 && dist2(q.c.x, q.c.z, v.x, v.z) < 7) ? this.pull + dt : 0; if (this.pull > 2.4) this.jail('Тебя вытащили из машины'); this.hud();
   }
   jail(t) { const n = 15 + this.stars * 15; this.clear(); this.arrest(t, n); }
-  clear() { this.heat = this.lost = this.bust = this.pull = 0; for (const q of this.cars) { for (const o of q.out) this.fallen.delete(o.h); q.out = []; q.done = 1; q.c.ai = 2; } this.siren(0); this.hud(); }
+  clear() { this.roofed = 0; this.blockT = 4; this.heat = this.lost = this.bust = this.pull = 0; for (const q of this.cars) { for (const o of q.out) this.fallen.delete(o.h); q.out = []; q.done = 1; q.c.ai = 2; } this.siren(0); this.hud(); }
   siren(v) { if (Math.abs(v - (this.sv || 0)) > .02 || !v && this.sv) { this.sv = v; this.snd.siren(v); } }
-  hud() { const k = this.stars + (this.lost > 1.5 ? 'x' : ''); if (k === this.hk) return; this.hk = k; const e = this.el; e.hidden = !this.stars; e.textContent = '★'.repeat(this.stars) + '☆'.repeat(3 - this.stars); e.classList.toggle('lost', this.lost > 1.5); }
+  hud() { const k = this.stars + (this.lost > 1.5 ? 'x' : ''); if (k === this.hk) return; this.hk = k; const e = this.el; e.hidden = !this.stars; e.textContent = '★'.repeat(this.stars) + '☆'.repeat(Math.max(3, this.stars) - this.stars); e.classList.toggle('lost', this.lost > 1.5); }
 }

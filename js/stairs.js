@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 const RAIL = 0, STEP = 79, DECK = 16, CONC = 22, BAR = .05, FLAG = [34, 41, 52, 60];
 // k: what it looks like (palette colour), solid boxes and pictures are written down together
-class Kit {
+export class Kit {
   constructor() { this.b = []; this.v = []; this.bars = []; }
   box(x0, x1, y0, y1, z0, z1, c = DECK, hit = 1) { this.v.push([x0, x1, y0, y1, z0, z1, c]); if (hit) this.b.push([x0, x1, y0, y1, z0, z1]); }
   bar(p, q, w = BAR) { this.bars.push([p, q, w]); }
