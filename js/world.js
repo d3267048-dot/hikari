@@ -11,7 +11,8 @@ export { SHOPS, SITES, TRADE, TURF };
 import { packs, packed, pixels } from './bc.js';
 import { at as cell, ROAD, land, slope, inCity, deckAt, region, shape, WATER, PLACE, O as LO, END, shoreE, shoreS } from './terrain.js';
 import { JETTY } from './rural.js';
-import { bendPoint, L, SIGN, V3, U, worldMaterial, buildingMaterial, contactMaterial, lineMaterial, foliageMaterial, waterMaterial, signMaterial, signTexture, GlowBatch, makeSky, quality } from './gfx.js';
+import { hider } from './hide.js';
+import { L, SIGN, V3, U, worldMaterial, buildingMaterial, contactMaterial, lineMaterial, foliageMaterial, waterMaterial, signMaterial, signTexture, GlowBatch, makeSky, quality } from './gfx.js';
 
 export const P = 80, N = 9, HALF = 360, RW = 8; // pitch, blocks per side, half size, half road width
 export const cx = i => (i - 4) * P;
@@ -178,7 +179,7 @@ export async function loadKit(base = 'models/b/') {
 let chestKit = null;
 export async function loadChest() { const [j, f, t] = await Promise.all([fetch('models/chest.json').then(r => r.json()), loadPack(), new THREE.TextureLoader().loadAsync('models/chest.webp')]); const buf = f('chest'); t.anisotropy = 4; let o = 0; const geo = n => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(buf, o, n * 3), 3)); o += n * 12; g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(buf, o, n * 2), 2)); o += n * 8; g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(buf, o, n * 3), 3)); o += n * 12; for (const a of ['aK', 'aI']) g.setAttribute(a, new THREE.BufferAttribute(new Float32Array(n), 1)); return g; }; chestKit = { g: j.n.map(geo), t, hy: j.hy, hz: j.hz }; }
 const CM = new THREE.Matrix4(), CL = new THREE.Matrix4();
-export function drawChests(w, cam, dt, open) { const c = w.chest; let n = 0; for (const l of c.list) { l.o += ((open(l) ? 1 : 0) - l.o) * Math.min(1, dt * 7); const dx = l.x - cam.x, dz = l.z - cam.z; if (dx * dx + dz * dz > 12000 || n >= c.max) continue; CM.makeRotationY(l.r).setPosition(l.x, l.y, l.z); c.m[0].setMatrixAt(n, CM); CL.makeRotationX(-1.75 * l.o).setPosition(0, chestKit.hy, chestKit.hz); c.m[1].setMatrixAt(n++, CM.multiply(CL)); } for (const m of c.m) { m.count = n; m.instanceMatrix.needsUpdate = true; } }
+export function drawChests(w, cam, dt, open) { const c = w.chest; let n = 0; for (const l of c.list) { l.o += ((open(l) ? 1 : 0) - l.o) * Math.min(1, dt * 7); const dx = l.x - cam.x, dz = l.z - cam.z, d2 = dx * dx + dz * dz; if (d2 > 3600 || n >= c.max || d2 > 80 && (!sees(dx, dz, 1.2) || w.hidden?.(dx, dz, 1.2, l.y, 1.6))) continue; CM.makeRotationY(l.r).setPosition(l.x, l.y, l.z); c.m[0].setMatrixAt(n, CM); CL.makeRotationX(-1.75 * l.o).setPosition(0, chestKit.hy, chestKit.hz); c.m[1].setMatrixAt(n++, CM.multiply(CL)); } for (const m of c.m) { m.count = n; m.instanceMatrix.needsUpdate = true; } }
 // shops move into real houses of the town: the nearest fitting front to a wanted spot
 function townShops(kit, light, grove) {
   const used = [], F = ['cafeA', 'terrace', 'brickA', 'old4', 'mid1', 'mid3']; for (const [t, n, x, z, who] of [['food', '24/7 у вокзала', -40, -170, 'ped3'], ['cafe', 'Кофейня «Луна»', 60, -20, 'ped1'], ['arms', 'Оружие Старого города', -200, 60, 'ped5'], ['pharm', 'Аптека на набережной', 250, 70, 'ped4'], ['food', 'Продукты «Мидори»', -240, -20, 'ped2'], ['pharm', 'Ночная аптека', -70, 30, 'ped6'], ['arms', 'Лунная сталь', 90, 60, 'ped7'], ['cafe', 'Чайная «Канал»', -210, 90, 'ped0'], ['garage', 'Автосервис Рин', 250, -60, 'ped3'], ['food', 'Лавка в Заречье', -240, 220, 'ped2'], ['garage', 'Гараж 88', 60, 190, 'ped5'], ['cafe', 'Кафе «Порт»', 170, 190, 'ped1'], ['inn', 'Отель «Хикари»', 40, -170, 'ped6']]) {
@@ -668,63 +669,30 @@ props.add('trainA', X - 19.6, .32, Z + 28.2); props.add('trainB', X, .32, Z + 28
   U.uAo.value = openness();
   grove.build(G); props.build(G); const chestList = loot.filter(l => l.k === 'chest'), chest = { list: chestList, max: 40 }, chm = buildingMaterial(chestKit.t, true); chest.m = chestKit.g.map(g2 => { const m = new THREE.InstancedMesh(g2, chm, 40); m.frustumCulled = false; for (let i = 0; i < 40; i++) m.setColorAt(i, new THREE.Color(1.12, 1.1, 1.05)); m.count = 0; G.add(m); return m; });
   loot.forEach((l, i) => l.id = i); lamps.sort((a, b) => a.x - b.x);
-  const kitMeshes = Object.entries(kit).filter(([, q]) => q.list.length).map(([k, q]) => { const mat = buildingMaterial(q.t, 0, !!q.n2), mk = g2 => { const m = new THREE.InstancedMesh(g2, mat, q.list.length); m.frustumCulled = false; m.setColorAt(0, new THREE.Color(1, 1, 1)); m.count = 0; G.add(m); return m; }; q.list.forEach(o => { o.m = new THREE.Matrix4().makeRotationY(o.r).setPosition(o.x, o.y, o.z); }); const lod = [mk(q.g), mk(q.far), mk(farCopy(q.far, .7))]; lod[0].renderOrder = -7; lod[1].renderOrder = -5; lod[2].renderOrder = -4.9; q.lod = lod; return { lod, list: q.list, r: Math.hypot(q.fw, q.fd) / 2 + 2, h: q.h, w: q.fw, d: q.fd, wood: /old|med|terrace|temple|pagoda/.test(k), nr: q.n2 ? 2.4 : 1, nf: k === 'tunP' }; }), far = new FarTown(G, kitMeshes.reduce((a, k) => a + k.list.length, 0));
+  const kitMeshes = Object.entries(kit).filter(([, q]) => q.list.length).map(([k, q]) => { const mat = buildingMaterial(q.t, 0, !!q.n2), mk = g2 => { const m = new THREE.InstancedMesh(g2, mat, q.list.length); m.frustumCulled = false; m.setColorAt(0, new THREE.Color(1, 1, 1)); m.count = 0; G.add(m); return m; }; q.list.forEach(o => { o.m = new THREE.Matrix4().makeRotationY(o.r).setPosition(o.x, o.y, o.z); }); const lod = [mk(q.g), mk(q.far), mk(farCopy(q.far, .7))]; lod[0].renderOrder = -7; lod[1].renderOrder = -5; lod[2].renderOrder = -4.9; q.lod = lod; return { k, lod, list: q.list, r: Math.hypot(q.fw, q.fd) / 2 + 2, h: q.h, w: q.fw, d: q.fd, wood: /old|med|terrace|temple|pagoda/.test(k), nr: q.n2 ? 2.4 : 1, nf: k === 'tunP' }; }), far = new FarTown(G, kitMeshes.reduce((a, k) => a + k.list.length, 0));
   const cg = new THREE.BufferGeometry(); const cb = new THREE.InterleavedBuffer(new Float32Array(shade), 4); cg.setAttribute('position', new THREE.InterleavedBufferAttribute(cb, 3, 0)); cg.setAttribute('pwIn', new THREE.InterleavedBufferAttribute(cb, 1, 3)); const cm = new THREE.Mesh(cg, contactMaterial()); cm.frustumCulled = false; cm.renderOrder = 1; G.add(cm);
   // the train that crosses the city on the viaduct
 const train = trainSet(6); for (const m of train.im) G.add(m);
   // hidden charms: one per listed corner of the city
   const OM = [[-300, -260], [-140, 300], [262, -300], [300, 40], [40, -262], [-262, 100], [100, 100], [-100, -20], [180, 180], [-20, 262], [262, 262], [-180, -180], [140, -60], [-60, 180], [20, -340]]; const charms = OM.map(([x, z], i) => { const p = { x, z }; collide(p, .8, .2); return { x: p.x, z: p.z, id: i }; });
   const tri = {}; for (const c of chunks) for (const n of ['m', 'fol']) if (c[n]) tri[n] = (tri[n] || 0) + c[n].geometry.index.count / 3;
-  return { far, land: LD, grove, props, chest, kit: kitMeshes, train, G, chunks, glow, charms, wm, stats: { tri, glows: glow.n, signs: signs.i.length / 6, solids: solids.length, loot: loot.length, trees: grove.list.length, props: props.n } };
+  const cut = G.children.filter(o => o.isMesh && !o.isInstancedMesh && o.geometry.index?.count > 18000 && (o.geometry.attributes.aL || o.geometry.attributes.aR) && !chunks.some(c => c.m === o)).flatMap(o => tiles(o, 90));
+  return { tiles: cut, far, land: LD, grove, props, chest, kit: kitMeshes, train, G, chunks, glow, charms, wm, stats: { tri, glows: glow.n, signs: signs.i.length / 6, solids: solids.length, loot: loot.length, trees: grove.list.length, props: props.n } };
 }
 // a train of the author's cars: cab, middle cars, cab the other way round. set(x, y, z, heading): where its middle is
-export function trainSet(n) { const mat = propMat(), mk = (k, c) => { const m = new THREE.InstancedMesh(propGeo[k], mat, c); m.setColorAt(0, new THREE.Color(1, 1, 1)); for (let i = 0; i < c; i++) m.setColorAt(i, new THREE.Color(1, 1, 1)); m.frustumCulled = false; m.renderOrder = -6.4; return m; }, a = mk('trainA', 2), b = mk('trainB', Math.max(1, n - 2)), M = new THREE.Matrix4(); return { im: [a, b], n, set(x, y, z, r) { this.x = x; this.y = y; this.z = z; const c = Math.cos(r), s = Math.sin(r); let ia = 0, ib = 0; for (let k = 0; k < n; k++) { const o = (k - (n - 1) / 2) * 19.55, end = k === 0 || k === n - 1; M.makeRotationY(r + (k === n - 1 ? Math.PI : 0)).setPosition(x + c * o, x + c * o < -496 ? -90 : y, z - s * o); /* gone inside the hill */ if (end) a.setMatrixAt(ia++, M); else b.setMatrixAt(ib++, M); } for (const m of [a, b]) m.instanceMatrix.needsUpdate = true; } }; }
-export function moveTrain(w, t) { if (w.train.hold) return; const q = (t * 17) % 1500, d = Math.floor(t * 17 / 1500) % 2; w.train.set(d ? 900 - q : q - 600, RAIL.y + .16, RAIL.z + (d ? -2.1 : 2.1), 0); }
+export function trainSet(n) { const mat = propMat(), mk = (k, c) => { const m = new THREE.InstancedMesh(propGeo[k], mat, c); m.setColorAt(0, new THREE.Color(1, 1, 1)); for (let i = 0; i < c; i++) m.setColorAt(i, new THREE.Color(1, 1, 1)); m.frustumCulled = false; m.renderOrder = -6.4; return m; }, a = mk('trainA', 2), b = mk('trainB', Math.max(1, n - 2)), M = new THREE.Matrix4(); return { im: [a, b], n, set(x, y, z, r, eye, far, hid) { this.x = x; this.y = y; this.z = z; const c = Math.cos(r), s = Math.sin(r); let ia = 0, ib = 0; for (let k = 0; k < n; k++) { const o = (k - (n - 1) / 2) * 19.55, end = k === 0 || k === n - 1; const X = x + c * o, Z = z - s * o; if (X < -496 || eye && (Math.hypot(X - eye.x, Z - eye.z) > far || !sees(X - eye.x, Z - eye.z, 12) || hid?.(X - eye.x, Z - eye.z, 11, y, 5))) continue; /* inside the hill, far away or behind the houses */ M.makeRotationY(r + (k === n - 1 ? Math.PI : 0)).setPosition(X, y, Z); if (end) a.setMatrixAt(ia++, M); else b.setMatrixAt(ib++, M); } a.count = ia; b.count = ib; for (const m of [a, b]) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; } } }; }
+export function moveTrain(w, t, cam) { if (w.train.hold) return; const q = (t * 17) % 1500, d = Math.floor(t * 17 / 1500) % 2; w.train.set(d ? 900 - q : q - 600, RAIL.y + .16, RAIL.z + (d ? -2.1 : 2.1), 0, cam, 420, w.hidden); }
 const COL = new THREE.Color();
-// Conservative solid cores only. Test all corners against the SAME wall, never
-// combine partial coverage. Rebuild with the instance lists, not the shadow pass.
-function blockers(w,cam) {
-  const walls=[], point=V3();
-  if (cam.y<1.1 || cam.y>24 || Math.abs(cam.x)>330 || Math.abs(cam.z)>330 || Math.abs(cam.z-120)<50) return null;
-  function face(x,z,width,depth,top) {
-    // Use the visual street position for the wall and all objects behind it.
-    bendPoint(point.set(x,0,z));
-    const dx=point.x-cam.x,dz=point.z-cam.z;
-    top += point.y;
-    if (point.y > .5 || cam.y <= point.y+.6) return;
-    if (Math.abs(dx)>55 || Math.abs(dz)>55 || !sees(dx,dz,width+depth)) return;
-    const across=Math.abs(dx)-width>Math.abs(dz)-depth;
-    const center=across?dx:dz, cross=across?dz:dx;
-    const half=(across?depth:width)-1;
-    const plane=Math.abs(center)-(across?width:depth);
-    if (plane<3 || half<=1) return;
-    walls.push({across,sign:Math.sign(center),plane,lo:(cross-half)/plane,hi:(cross+half)/plane,
-      bottom:(point.y+.5-cam.y)/plane,top:(top-cam.y)/plane});
-  }
-  face(cx(4),cx(2)-16,24,6,8.8);
-  for (const k of w.kit) for (const o of k.list) {
-    if (!o.wall || o.y>.2 || Math.abs(o.x-cam.x)>55 || Math.abs(o.z-cam.z)>55) continue;
-    face(o.x,o.z,o.wall[0]*.32,o.wall[1]*.32,k.h*.53);
-  }
-  if (!walls.length) return null;
-  const origin = w.cullEye = cam.clone();
-  return (dx,dz,r,base,height)=>{
-    bendPoint(point.set(origin.x+dx,base,origin.z+dz));
-    dx=point.x-origin.x; dz=point.z-origin.z;
-    base=point.y;
-    r=r*1.15+1;
-    for (const w of walls) {
-      const depth=(w.across?dx:dz)*w.sign;
-      if (depth-r<=w.plane+1) continue;
-      const cross=w.across?dz:dx;
-      if (cross-r<=w.lo*depth+Math.abs(w.lo)*r || cross+r>=w.hi*depth-Math.abs(w.hi)*r) continue;
-      if (base-origin.y>w.bottom*(depth-r) && base+height-origin.y<w.top*depth-Math.abs(w.top)*r) return true;
-    }
-    return false;
-  };
+// long merged pieces are cut into squares, so that the ones behind the camera or behind the houses stay out of the picture
+function tiles(m, size) {
+  const g = m.geometry, P = g.attributes.position.array, I = g.index.array, by = new Map(), out = []; for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, k = Math.floor((P[a] + P[b] + P[c]) / 3 / size) * 4096 + Math.floor((P[a + 2] + P[b + 2] + P[c + 2]) / 3 / size); let l = by.get(k); if (!l) by.set(k, l = []); l.push(I[i], I[i + 1], I[i + 2]); }
+  for (const l of by.values()) { const q = new THREE.BufferGeometry(), b = new THREE.Box3(), v = V3(); for (const n in g.attributes) q.setAttribute(n, g.attributes[n]); q.setIndex(l); for (const i of l) b.expandByPoint(v.fromArray(P, i * 3)); q.boundingBox = b; q.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); const o = new THREE.Mesh(q, m.material); o.matrixAutoUpdate = false; o.renderOrder = m.renderOrder; o.layers.mask = m.layers.mask; o.name = 'tile'; m.parent.add(o); out.push({ m: o, b }); }
+  m.removeFromParent(); return out;
 }
+// a flat box is hidden when each of its sixteen parts is
+const covered = (hidden, b, cam) => { const w = (b.max.x - b.min.x) / 4, d = (b.max.z - b.min.z) / 4, r = Math.hypot(w, d) / 2; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if (!hidden(b.min.x + (i + .5) * w - cam.x, b.min.z + (j + .5) * d - cam.z, r, b.min.y, b.max.y - b.min.y)) return false; return true; };
 export function cullKit(w, cam, dist, near = 48) {
-  const hidden = w.hidden = blockers(w, cam);
+  const hidden = w.hidden = hider(w.kit, cam, sees); (w.cullEye ??= V3()).copy(cam); for (const c of w.chunks) { c.b ??= (c.m.geometry.computeBoundingBox(), c.m.geometry.boundingBox); c.hid = !!hidden && covered(hidden, c.b, cam); } for (const t of w.tiles) t.m.visible = !hidden || !covered(hidden, t.b, cam);
   w.land.update(cam, dist, near, hidden);
   w.grove.cull(cam, dist, near * .8, hidden);
   w.props.cull(cam, dist, hidden);
@@ -753,7 +721,7 @@ export function cullKit(w, cam, dist, near = 48) {
   w.far.end(open);
 }
 const byDistance = (a,b) => a.d-b.d;
-export function cullWorld(w, cam, dist, lines) { for (const c of w.chunks) { const d = Math.max(Math.abs(c.x - cam.x), Math.abs(c.z - cam.z)); const v = d < dist * 1.15 + 40; c.m.visible = v; c.lines.visible = v && lines && d < 130; if (c.fol) c.fol.visible = d < 210; for (const g of c.grass) { const s = g.geometry.boundingSphere; g.visible = d < 110 && Math.hypot(s.center.x - cam.x, s.center.z - cam.z) < 66 + s.radius; } } }
+export function cullWorld(w, cam, dist, lines) { for (const c of w.chunks) { const d = Math.max(Math.abs(c.x - cam.x), Math.abs(c.z - cam.z)); const v = d < dist * 1.15 + 40; c.m.visible = v && !c.hid; c.lines.visible = v && lines && d < 130; if (c.fol) c.fol.visible = d < 210; for (const g of c.grass) { const s = g.geometry.boundingSphere; g.visible = d < 110 && Math.hypot(s.center.x - cam.x, s.center.z - cam.z) < 66 + s.radius; } } }
 export function nearestLamps(x, y, z) { let best = null, bs = 0; for (const l of lamps) { const dx = l.x - x; if (dx < -14 || dx > 14) continue; const dz = l.z - z; if (dz < -14 || dz > 14) continue; const dy = Math.min(l.y, 6) - y, d = Math.sqrt(dx * dx + dy * dy + dz * dz), s = Math.max(0, 1 - d / 13); if (s > bs) { bs = s; best = [dx / d, dy / d, dz / d, l.c]; } } return best && { s: bs, d: best, c: best[3] }; }
 
 // How much sky every spot of the city sees, how high the walls around it stand, and how close something touches the ground.

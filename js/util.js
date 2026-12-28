@@ -42,6 +42,8 @@ let pack; export const loadPack = onP => pack ??= (async () => {
 // What the camera can see on the ground plane: things outside this wedge are not even sent to the graphics chip.
 const eye = { x: 0, z: 0, s: 1, c: 0 };
 export function setEye(cam, dir) { const l = Math.hypot(dir.x, dir.z) || 1e-3, t = Math.tan(cam.fov * Math.PI / 360), f = Math.max(.05, l - t * Math.abs(dir.y)), a = Math.min(1.57, Math.atan(t * cam.aspect / f) + .14); eye.x = dir.x / l; eye.z = dir.z / l; eye.s = Math.sin(a); eye.c = Math.cos(a); }
+// small things further than a few steps: outside the picture (with room for their shadow) or behind the houses
+export const unseen = (b, cam, w, r, h) => { const x = b.x - cam.x, z = b.z - cam.z; return x * x + z * z > 560 && (!sees(x, z, r + 4) || !!w?.hidden?.(b.x - w.cullEye.x, b.z - w.cullEye.z, r, (b.y || 0) - .2, h)); };
 // after culling: an empty batch costs nothing, a full one sends only the rows in use
 export function sendInst(m, n) { m.count = n; m.visible = n > 0; if (!n) return; for (const [a, w] of [[m.instanceMatrix, 16], [m.instanceColor, 3]]) if (a) { a.clearUpdateRanges(); a.addUpdateRange(0, n * w); a.needsUpdate = true; } }
 export const sees = (dx, dz, r) => { const f = dx * eye.x + dz * eye.z; return f > -r && Math.abs(dx * eye.z - dz * eye.x) * eye.c - f * eye.s < r; };

@@ -1,6 +1,6 @@
 // Motor boats: afloat at the quays and the lake, one steers, the other stands on the deck.
 import * as THREE from 'three';
-import { clamp, damp, lerp, dist2 } from './util.js';
+import { clamp, damp, lerp, dist2, unseen } from './util.js';
 import { carMaterial, std, U } from './gfx.js';
 import { painted } from './props.js';
 import { collide, groundAt, waterAt } from './world.js';
@@ -37,8 +37,8 @@ export class Boats {
   }
   update(dt, t, P) { for (const b of this.list) { if (!b.user) { b.w *= Math.exp(-1.5 * dt); if (b.v || Math.hypot(b.sx, b.sz) > .05) this.move(b, dt); } const k = Math.abs(b.v), l = waterAt(b.x, b.z), q = clamp(k / 16), e = b.i * 1.7; if (l < -90) continue; b.y = l + Math.sin(t * 1.3 + e) * .05 + Math.sin(t * 6.1 + e) * .035 * q + q * .16; b.pitch = damp(b.pitch, Math.sin(t * 1.1 + e) * .012 - clamp(b.v * .009, -.03, .13) + Math.sin(t * 5.3 + e) * .016 * q, 4, dt); if (!b.user || b.user === P) b.lean = damp(b.lean, Math.sin(t * .9 + e) * .022 + clamp(b.w * k * .016, -.24, .24) * -1, 4, dt);
     const T = b.tr, s = Math.sin(b.r), c = Math.cos(b.r), x = b.x + s * -1.5, z = b.z + c * -1.5; for (const p of T) p.a -= dt / 3.4; while (T.length && T[T.length - 1].a <= 0) T.pop(); if (k > 1.5 && (!T.length || dist2(T[0].x, T[0].z, x, z) > .9)) { T.unshift({ x, z, y: l, c, s, a: clamp(k / 9, .25, 1) }); if (T.length > TRAIL - 1) T.pop(); } } }
-  draw(cam) {
-    let n = 0; const l = []; for (const b of this.list) { const d = dist2(b.x, b.z, cam.x, cam.z); if (b.tr.length > 1) l.push([d, b]); if (d > 330) continue; this.m[0].setMatrixAt(n, this.mat(b)); this.m[0].setColorAt(n++, b.col); } for (const m of this.m) { m.count = n; m.visible = n > 0; } if (n) { this.m[0].instanceMatrix.needsUpdate = true; this.m[0].instanceColor.needsUpdate = true; }
+  draw(cam, W) {
+    let n = 0; const l = []; for (const b of this.list) { const d = dist2(b.x, b.z, cam.x, cam.z); if (b.tr.length > 1) l.push([d, b]); if (d > 330 || unseen(b, cam, W, 4.5, 4)) continue; this.m[0].setMatrixAt(n, this.mat(b)); this.m[0].setColorAt(n++, b.col); } for (const m of this.m) { m.count = n; m.visible = n > 0; } if (n) { this.m[0].instanceMatrix.needsUpdate = true; this.m[0].instanceColor.needsUpdate = true; }
     l.sort((a, b) => a[0] - b[0]); this.wake.visible = l.length > 0; if (!l.length) return; const { wp, wa } = this; for (let k = 0; k < 2; k++) { const b = l[k]?.[1], T = b?.tr; for (let i = 0; i < TRAIL; i++) { const o = (k * TRAIL + i) * 2, h = !i && T ? { ...T[0], x: b.x - Math.sin(b.r) * 1.2, z: b.z - Math.cos(b.r) * 1.2, s: Math.sin(b.r), c: Math.cos(b.r) } : T?.[Math.min(i - 1, T.length - 1)], w = !h ? 0 : !i ? 1.1 : 1.15 + (1 - h.a) * 4.2 + Math.min(i, 5) * .12; for (const e of [0, 1]) { const q = e ? 1 : -1, j = (o + e) * 3; wp[j] = h ? h.x + h.c * w * q : 0; wp[j + 1] = h ? h.y + .05 : 0; wp[j + 2] = h ? h.z - h.s * w * q : 0; wa[(o + e) * 2] = q; wa[(o + e) * 2 + 1] = h && (!i || i <= T.length) ? h.a : 0; } } }
     this.G.attributes.position.needsUpdate = this.G.attributes.aW.needsUpdate = true;
   }
