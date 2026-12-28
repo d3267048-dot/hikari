@@ -5,7 +5,7 @@ import { dist2, lerp, smooth, clamp } from './util.js';
 import { solid, groundAt } from './world.js';
 import { geo, propMat } from './props.js';
 
-export const STOPS = [['Вокзал', -20, -150], ['Неоновый центр', 24, 31], ['Старый город', -248, 31], ['Порт', 209, 190], ['Школа Асахи', 227, -209], ['Храм Инари', -161, -210], ['Заречье', -57, 191]].map(([n, x, z]) => ({ n, x, z })), Y = 220, TIME = 7.5;
+export const STOPS = [['Вокзал', -20, -150], ['Неоновый центр', 24, 31], ['Старый город', -248, 31], ['Порт', 209, 190], ['Школа Асахи', 227, -209], ['Храм Инари', -161, -210], ['Заречье', -57, 191], ['Деревня Журавля', -847, 129]].map(([n, x, z]) => ({ n, x, z })), Y = 220, TIME = 7.5;
 export const markStops = X => { for (const s of STOPS) X.site({ n: 'Метро: ' + s.n, x: s.x, z: s.z, ic: '🚇', c: '#2468a8', k: 'place' }); };
 export class Metro {
   constructor(scene, X) {

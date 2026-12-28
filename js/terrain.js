@@ -31,6 +31,7 @@ export const PLACE = {
   sever: { n: 'Северный хутор', x: -22, z: -540, r: 28, y: 2.2, f: 30, see: 48, ic: '🚜', ham: 1 },
   fuel: { n: 'Заправка «Кицунэ»', x: 178, z: -432, r: 17, y: 1.2, f: 26, see: 34, ic: '⛽', ham: 1 },
   farm: { n: 'Рисовые поля', x: -720, z: 300, r: 46, y: 1.1, f: 40, see: 66, ic: '🌾' },
+  crane: { n: 'Деревня Журавля', x: -915, z: 120, r: 64, y: 20, f: 46, see: 92, ic: '🏯', ham: 1 },
   yukik: { n: 'Юкикагэ', x: -430, z: -890, r: 66, y: 33, f: 58, see: 96, ic: '❄️' },
 };
 const L = PLACE.lake, F = PLACE.falls; export const FALL = { x: -884, z: -666, y: 33, w: 7, nx: 0, nz: 1 }; // lip of the waterfall and the way the water leaves it
@@ -50,7 +51,8 @@ export const ROADS = [ // w: half width. The first ones are done first, later on
   // more ways out of town
   { w: 4.4, main: 1, p: [[-40, -362], [-40, -400], [-40, -450], [-50, -500], [-68, -550], [-90, -600]] }, { w: 4.4, main: 1, p: [[-200, -362], [-200, -420], [-204, -500], [-200, -560], [-190, -622]] }, { w: 4.4, main: 1, p: [[-362, -200], [-396, -200], [-424, -212], [-440, -232]] }, { w: 4.4, main: 1, p: [[-362, 40], [-400, 40], [-446, 40]] },
   { w: 4.4, main: 1, tun: 1, p: [[-446, 40], [-472, 22], [-502, -6], [-528, -34], [-539, -62], [-540, -80], [-540, -122], [-540, -164], [-540, -186], [-538, -222], [-528, -260], [-520, -290]] },
-  { w: 3.8, p: [[-400, -668], [-410, -700], [-436, -738], [-424, -776], [-430, -812], [-430, -850], [-430, -882]] }]; // up to Yukikage
+  { w: 3.8, p: [[-400, -668], [-410, -700], [-436, -738], [-424, -776], [-430, -812], [-430, -850], [-430, -882]] }, // up to Yukikage
+  { w: 2.8, p: [[-770, 78], [-796, 97], [-826, 112], [-861, 120], [-884, 118], [-900, 120]] }, { w: 10.5, p: [[-908, 120], [-918, 120]] }]; // and to the village of the Crane
 // the road tunnel under the hill: x of its middle, ends, floor at both ends. The ground is cut open there and CAP keeps the hill above it
 export const TUN = { x: -540, z0: -165, z1: -78, y0: 3.4, y1: 5.4, w: 5 }, CAP = { i0: 0, i1: 0, j0: 0, j1: 0, h: null };
 export const capAt = (x, z) => { const fx = (x - O) / C, fz = (z - O) / C, i = Math.floor(fx), j = Math.floor(fz); if (!CAP.h || i < CAP.i0 || j < CAP.j0 || i >= CAP.i1 || j >= CAP.j1) return -99; const W = CAP.i1 - CAP.i0 + 1, k = (j - CAP.j0) * W + i - CAP.i0, u = fx - i, v = fz - j, h = CAP.h; return lerp(lerp(h[k], h[k + 1], u), lerp(h[k + W], h[k + W + 1], u), v); };
@@ -100,7 +102,7 @@ export function shape() { // about half a second
   each((k, x, z) => { if (!inCity(x, z)) WET[k] = Math.min(WET[k], wetness(x, z)); }); for (const r of RIVER) near(r.p, r.w + 100, (k, d) => { WET[k] = Math.min(WET[k], d - r.w); }); each((k, x, z) => { if (WET[k] > 0 && WET[k] < 98 && x < CITY && z < CITY && !inCity(x, z)) H[k] = Math.min(H[k], WATER + Math.min(WET[k], 5) * .32 + Math.max(0, WET[k] - 5) * .34 + Math.max(0, WET[k] - 50) * .5); });
   const fit = r => { // the road finds its own even height along the land, then the land is laid to the road
     const l = r.p = spline(r.p), n = l.length; for (const q of l) q.h = inCity(q.x, q.z) ? 0 : Math.max(.5, land(q.x, q.z)); if (r.tun) { for (const q of l) if (q.z > TUN.z0 - 8 && q.z < TUN.z1 + 8) q.h = lerp(TUN.y0, TUN.y1, clamp((q.z - TUN.z0) / (TUN.z1 - TUN.z0))); Object.assign(CAP, { i0: (TUN.x - 24 - O) / C, i1: (TUN.x + 24 - O) / C, j0: (-164 - O) / C, j1: (-80 - O) / C }); CAP.h = new Float32Array((CAP.i1 - CAP.i0 + 1) * (CAP.j1 - CAP.j0 + 1)); for (let j = CAP.j0, k = 0; j <= CAP.j1; j++) for (let i = CAP.i0; i <= CAP.i1; i++) CAP.h[k++] = H[j * N + i]; } const a = l[0].h, b = l[n - 1].h; if (r.w < 3) l.forEach((q, i) => q.h = lerp(q.h, lerp(a, b, i / (n - 1)), .85)); const low = l.map(q => { const d = Math.min(wetness(q.x, q.z), ...RIVER.map(v => Math.min(...v.p.map(o => Math.hypot(o.x - q.x, o.z - q.z))) - v.w)); q.wet = d; return d < 16 ? 1.5 : .5; });
-    for (let it = 0; it < 90; it++) { let p = l[0].h; for (let i = 1; i < n - 1; i++) { const h = l[i].h; if (r.tun && l[i].z > TUN.z0 - 2 && l[i].z < TUN.z1 + 2) { p = h; continue; } l[i].h = Math.max(low[i], (p + h * 2 + l[i + 1].h) / 4); p = h; } l[0].h = a; l[n - 1].h = b; }
+    for (let it = 0; it < 90; it++) { let p = l[0].h; for (let i = 1; i < n - 1; i++) { const h = l[i].h; if (Math.hypot(l[i].x - PLACE.crane.x, l[i].z - PLACE.crane.z) < 62) { p = l[i].h = PLACE.crane.y; continue; } if (r.tun && l[i].z > TUN.z0 - 2 && l[i].z < TUN.z1 + 2) { p = h; continue; } l[i].h = Math.max(low[i], (p + h * 2 + l[i + 1].h) / 4); p = h; } l[0].h = a; l[n - 1].h = b; }
     near(l, r.w + 15, (k, d, h) => { const x = O + (k % N) * C, z = O + (k / N | 0) * C; if (inCity(x, z)) return; const t = r.tun && z > TUN.z0 && z < TUN.z1 && Math.abs(x - TUN.x) < 24 ? smooth(r.w + 1.7, r.w + 7, d) : smooth(r.w + 1.5, r.w + 15, d); if (d - r.w < ROAD[k] || t < .02) H[k] = lerp(h, H[k], t); ROAD[k] = Math.min(ROAD[k], d - r.w); });
   }; ROADS.forEach(fit); fields();
   // water cuts its valley

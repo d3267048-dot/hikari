@@ -202,7 +202,9 @@ export function buildingMaterial(tex, plain, art, thing) { // thing: street furn
       vec4 w=instanceMatrix*vec4(position,1.); vW=w.xyz; vN=mat3(instanceMatrix)*normal; vT=instanceColor; vS=fract(instanceMatrix[3].x*.137+instanceMatrix[3].z*.071); gl_Position=projectionMatrix*viewMatrix*w; }`,
     fragmentShader: COMMON + (plain ? '' : INK) + `uniform sampler2D uMap; uniform sampler2DArray uTex; varying vec3 vN,vW,vT; varying vec2 vU,vP; varying float vK,vI,vS; varying float vM; void main(){ vec3 t=texture(uMap,vU).rgb;
       #ifndef PLAIN
-      vec2 f=fwidth(vP)*1.1; float pm=floor(vM+.5); if(pm>.5&&abs(vM-pm)<.02&&max(f.x,f.y)<.5) t*=drawn(pm,vP,f);
+      vec2 f=fwidth(vP)*1.1; float pm=floor(vM+.5); if(pm>.5&&abs(vM-pm)<.02){ // painted planks, roof tiles, masonry and plaster; the picture is divided by its own mean, so the house keeps its colour
+        vec4 pa=pm<1.5?vec4(152.,104.,68.,9.):pm>2.5&&pm<3.5?vec4(196.,200.,212.,22.):pm>4.5&&pm<5.5?vec4(168.,154.,134.,8.):pm>5.5&&pm<7.5?vec4(206.,198.,184.,29.):vec4(0.); if(pa.w>0.){ float sc=pm<1.5?2.2:pm<3.5?2.7:pm<5.5?2.8:5.2; vec2 pu=vP/sc+(pm<3.5?0.:vS*3.); vec3 p=textureGrad(uTex,vec3(pu,pa.w),dFdx(vP)/sc,dFdy(vP)/sc).rgb*255./pa.rgb; t*=pm<3.5&&pm>1.5?p*mix(1.,.94+.12*N(vP*.3,f*.3),1.):p; }
+        else if(max(f.x,f.y)<.5) t*=drawn(pm,vP,f); }
       #endif
       { float L=dot(t,vec3(.30,.59,.11))*9.+.2,w=fwidth(L)*.8+.02; vec2 px=fwidth(vU)*2048.; if(vK>4.5||vM>.5&&vK<.5&&PAINTED){ float mg=1.-smoothstep(.35,1.1,max(px.x,px.y)),fl=floor(L),q=fl+smoothstep(.5-w,.5+w,L-fl); t*=mix(1.,clamp((q+.35)/(L+.15),.6,1.5),mg*.85); } } // close up the paint breaks into clean flat strokes instead of blur
       vec3 n=normalize(vN),b=vK>.5&&vK<4.5?t*vT:calm(t*vT); float lit=smoothstep(-.02,.06,dot(n,uSun))*shadow(vW,n);
@@ -514,13 +516,15 @@ export function setTime(h) {
 }
 
 // ---------- painted textures ----------
+// pictures painted by hand; a layer whose picture did not arrive keeps the drawn one
+const ART = {}; export const loadArt = () => Promise.all(['grass', 'dirt', 'asphalt', 'stone', 'wood', 'tile', 'rock', 'needles', 'plaster'].map(n => fetch('models/tex/' + n + '.webp').then(r => r.blob()).then(b => createImageBitmap(b)).then(b => { ART[n] = b; }).catch(() => {})));
 export function makeTextures(renderer, onStep) {
   const Z = quality.compact ? 1 : 2, SZ = S * Z; // drawn on a 512 grid, painted at 512 or 1024
   const mk = () => { const c = document.createElement('canvas'); c.width = c.height = SZ; const x = c.getContext('2d', { willReadFrequently: true }); x.scale(Z, Z); return x; };
   const g = mk(), m = mk(), S0 = rng(77); let R = S0; // the order of the draws below is what the land was planted with: new paint takes numbers of its own
   // 10 ground layers, 8 facades, 4 storefronts, 3 construction materials, 2 of wear.
   // Pack each canvas immediately instead of retaining two full RGBA copies per layer.
-  const n = 10 + 8 + 4 + 3 + 2, LY = packs(renderer) && layers(SZ, SZ, { alpha: 1, repeat: 1, aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()) }); let data = LY ? null : new Uint8Array(SZ * SZ * 4 * n);
+  const n = 10 + 8 + 4 + 3 + 2 + 3, LY = packs(renderer) && layers(SZ, SZ, { alpha: 1, repeat: 1, aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()) }); let data = LY ? null : new Uint8Array(SZ * SZ * 4 * n);
   let idx = 0;
   const css = (c, a = 1) => `rgba(${c >> 16 & 255},${c >> 8 & 255},${c & 255},${a})`;
   const wrapDo = f => { for (const ox of [0, -S]) for (const oy of [0, -S]) { g.save(); g.translate(ox, oy); f(); g.restore(); } };
@@ -530,7 +534,7 @@ export function makeTextures(renderer, onStep) {
   const ink = (x, y, w, h, t = 3, c = 0x4a3034, a = .75) => { g.strokeStyle = css(c, a); g.lineWidth = t * .8; g.strokeRect(x, y, w, h); };
   const line = (x0, y0, x1, y1, t = 2, c = 0x4a3034, a = .6) => { g.strokeStyle = css(c, a); g.lineWidth = t * .8; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo((x0 + x1) / 2 + (R() - .5) * 3, (y0 + y1) / 2 + (R() - .5) * 3, x1, y1); g.stroke(); };
   const mask = (x, y, w, h, v = 255) => { m.fillStyle = `rgb(${v},${v},${v})`; m.fillRect(x, y, w, h); };
-  const push = name => {
+  const push = name => { if (ART[name]) { g.globalAlpha = 1; g.drawImage(ART[name], 0, 0, S, S); ART[name].close(); delete ART[name]; }
     const a = g.getImageData(0, 0, SZ, SZ).data;
     const b = m.getImageData(0, 0, SZ, SZ).data;
     let layer = L[name] = idx++; if (LY) { data = new Uint8Array(SZ * SZ * 4); layer = 0; }
@@ -630,7 +634,7 @@ base(0xbcae98, 160, .07); for (let i = 0; i < 26; i++) { const x = R() * S, w = 
   for (let i = 0; i < 34; i++) { const x = R() * S, y = R() * S, w = 2 + R() * 11, l = 40 + R() * 190, a = .10 + R() * .22; wrapDo(() => { const q = g.createLinearGradient(0, y, 0, y + l); q.addColorStop(0, `rgba(58,44,38,${a})`); q.addColorStop(.25, `rgba(58,44,38,${a * .8})`); q.addColorStop(1, 'rgba(58,44,38,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(x - w * .5, y); g.lineTo(x + w * .5, y); g.lineTo(x + w * .2, y + l); g.lineTo(x - w * .3, y + l); g.fill(); }); }
   for (let i = 0; i < 11; i++) flake(R() * S, R() * S, 4 + R() * R() * 24, R.pick([0x6e5c48, 0x7a6650, 0x665a50])); for (let i = 0; i < 9; i++) crackle(R() * S, R() * S, 1.2 + R() * .9, 5 + R() * 8 | 0, 1.7); grit(150, [0x55483e, 0xb8a680], .4, 1.5); even(); push('agedW');
   base(0x808080, 0, 0); blot(22, [0x9c8c66, 0x6c665e, 0xa49268], .20, 130, .55); blot(60, [0xaa9668, 0x686058, 0xa08c62], .17, 40, .5); for (let i = 0; i < 10; i++) { const x = R() * S, y = R() * S; for (let k = 0; k < 9; k++) { const a = x + (R() - .5) * 60, b = y + (R() - .5) * 34, r = 3 + R() * 12, c = R.pick([0x5e7038, 0x6c7c40, 0x52642f]); wrapDo(() => { g.fillStyle = css(c, .20 + R() * .22); g.beginPath(); g.ellipse(a, b, r * 1.4, r * .8, R() * 3, 0, 7); g.fill(); }); } }
-  for (let i = 0; i < 14; i++) crackle(R() * S, R() * S, R() * 6.28, 4 + R() * 7 | 0, 1.3); for (let i = 0; i < 5; i++) flake(R() * S, R() * S, 2 + R() * 4, 0x75675a); grit(200, [0x584a3c, 0xc4b080], .4, 1.4); even(); push('agedG'); R = S0;
+  for (let i = 0; i < 14; i++) crackle(R() * S, R() * S, R() * 6.28, 4 + R() * 7 | 0, 1.3); for (let i = 0; i < 5; i++) flake(R() * S, R() * S, 2 + R() * 4, 0x75675a); grit(200, [0x584a3c, 0xc4b080], .4, 1.4); even(); push('agedG'); R = S0; base(0xaa9278, 90, .1); push('rock'); base(0x766442, 90, .1); push('needles'); base(0xcec6b8, 90, .06); push('plaster');
 
   if (idx !== n) throw new Error('Texture layer count mismatch: ' + idx);
   g.canvas.width = m.canvas.width = 0;

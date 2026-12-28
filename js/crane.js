@@ -1,0 +1,40 @@
+// The Crane village: a hidden village of fighters in the western mountains. A great gate, a crooked street, a ring for duels, a terrace with a round tower and trees as tall as houses.
+import { rng } from './util.js';
+import { PLACE, land } from './terrain.js';
+import { BRIDGES } from './routes.js';
+import { SITES } from './places.js';
+import { stand } from './props.js';
+import { FLAGS } from './cloth.js';
+
+export const FIRES = []; // drawn flames: x, y, z, size
+export function crane(ctx) {
+  const { land: LD, prop, solid, glow, lamps, loot, POI, shopAt } = ctx, W = LD.woods, { x: X, z: Z, y } = PLACE.crane, R = rng(6021), T = 3.62;
+  const lamp = (u, h, v, c = [1, .70, .36], s = 1.7, pool = 6) => { const x = X + u, z = Z + v; glow.add(x, y + h, z, c[0], c[1], c[2], s, 0); if (pool) glow.add(x, y + .07, z, c[0], c[1], c[2], pool, 1); lamps.push({ x, y: y + h, z, c, r: pool || 5 }); };
+  const P = (k, u, v, r = 0, s = 1, w = 0, h = 1, up = 0) => { prop(k, X + u, Z + v, r, y + up, s); if (w) solid(X + u, Z + v, w, w, h, y + up); }, spot = (id, u, v, o = {}) => { POI[id] = { x: X + u, z: Z + v, y, f: 0, ...o }; }, Q = Math.PI / 2;
+  const fire = (u, v, s = 1.5, up = 0) => { P('vFire', u, v, 0, s, .8 * s, .8 * s, up); FIRES.push([X + u, y + up + .62 * s, Z + v, 1.0 * s]); lamp(u, up + 1.1 * s, v, [1, .52, .20], 2.2, up ? 0 : 7); };
+  // the gate and the wall
+  P('vGate', 54, 0, Q, 1.12); for (let i = -23; i <= 23; i++) { const a = i * .0935; if (Math.abs(i) < 2) continue; const u = Math.cos(a) * 55.5, v = Math.sin(a) * 55.5; P(i % 3 ? 'vWallA' : 'vWallB', u, v, Q - a, 1.03); } for (const s of [-1, 1]) { fire(50, s * 7.4, 1.7); P('vMonk', 60.5, s * 9.5, Q, .9); }
+  { const F = (u, v, h, r, w, l, k, m) => FLAGS.push([X + u, y + h, Z + v, r, w, l, k, m]); for (const s of [-1, 1]) { F(56.1, s * 5.05, 7.2, Q, 2, 3.4, 0); F(51.9, s * 5.05, 7.2, -Q, 2, 3.4, 0); } for (const i of [-20, -15, -10, -6, 6, 10, 15, 20]) { const a = i * .0935; F(Math.cos(a) * 54.4, Math.sin(a) * 54.4, 3.3, -Q - a, 1.5, 2.2, i % 4 ? 0 : 1, .6); } for (const i of [11.7, 12.5, 13.3]) { const a = -i * .0935; F(Math.cos(a) * 54.2, Math.sin(a) * 54.2, 2.1, -Q - a, 1.5, 1.5, 2, 0); } }
+  // houses along the street and behind it, each turned its own way
+  const house = (k, u, v, r, s = 1) => { P(k, u, v, r, s); const c = Math.cos(r), n = Math.sin(r); lamp(u + n * 4.1 + c * 2.4, 2.5, v + c * 4.1 - n * 2.4, [1, .72, .40], 1.5, 5); };
+  for (const [k, u, v, r, s] of [['vHouA', 39, -12, .16], ['vHouC', 27, -14.5, -.12, 1.05], ['vHouB', 14.5, -21, .22], ['vHouB', 40.5, 12.6, 3.02], ['vHouA', 17.5, 18.4, 3.36], ['vHouA', 35, -29, .55, .95], ['vHouC', 3, -36, .1], ['vHouA', 35, 29.5, 2.55, .95], ['vHouC', 5, 33, 2.95], ['vHouB', -12, 38, 2.6, .95], ['vHouC', -14, -37, .5]]) house(k, u, v, r, s);
+  P('vWatch', -13, -22, .9); lamp(-13, 9.5, -22, [1, .7, .4], 3, 0); P('vTank', -14, 23, 2.4); P('vPav', 22.5, 33.5, 2.8, .9); for (const [u, v, r] of [[-24, -31, 1.1], [27, -30, .2], [-3, 24, 2.9]]) P('vShrS', u, v, r, 1.05);
+  P('vShop', 28.5, 11.6, Math.PI + .06, 1.08); for (const s of [-1, 1]) lamp(28.5 + s * 2.4, 2.4, 8.2, [1, .6, .3], 1.4, 4); shopAt({ t: 'cafe', n: 'Рамен у ворот', who: 'ped9', x: X + 28.3, z: Z + 7.2, y, r: Math.PI, kx: X + 28.5, kz: Z + 10.9, ky: y + .5, sign: [X + 28.4, y + 4.3, Z + 8.1, -1, 0] });
+  // the ring, the masters' places round it
+  P('vRing', 2, 0); spot('ring', 2, 0, { y: y + .42 }); for (let i = 0; i < 8; i++) { const a = i * .7854 + .39, u = 2 + Math.cos(a) * 13.4, v = Math.sin(a) * 13.4; if (Math.abs(v) < 6 && u > 10) continue; if (i % 2) fire(u, v, 1.35); else { P('vPil', u, v, 0, 1, 1.1, 4); lamp(u, 4.4, v, [1, .7, .36], 1.6, 5); } }
+  for (const [k, u, v, r] of [['vPostA', -4, 17.5, 0], ['vPostB', -6.5, 18, .4], ['vDummy', 7.5, 17.4, 2.9], ['vDummy', 10.4, 16.6, 2.6], ['vPostA', 6.5, -17.5, 0], ['vDummy', 3.6, -18, .1], ['vPostB', 9.4, -16.8, 0]]) P(k, u, v, r, 1.05, .6, 2);
+  // the terrace with the round tower of the elders
+  P('vTerr', -36, 0, Q); for (const [e, h] of [[-24, 3.42], [-23.45, 3.05], [-22.95, 2.7]]) solid(X + (e - 25.4) / 2, Z, e + 25.4, 6, h, y); /* wider treads for the feet */ P('vRound', -38.4, 0, Q, .98, 0, 0, T); for (const s of [-1, 1]) { P('vHall', -39.5, s * 19.5, Q, 1.02, 0, 0, T); lamp(-35.4, T + 2.6, s * 19.5, [1, .7, .4], 1.8, 0); P('vFrog', -27.4, s * 7.2, Q, .8, 0, 0, T); fire(-27.2, s * 12.6, 1.4, T); } P('vGong', -28.6, -23.4, Q, 1, 0, 0, T); P('vBell', -28.6, 23.4, Q, 1, 0, 0, T); P('vDrum', -30.4, -12.6, Q, .95, 0, 0, T); for (const h of [5, 10.5]) lamp(-30.6, T + h, 0, [1, .66, .34], 3, 0); lamp(-23, 3.4, 4.1, [1, .7, .4], 1.8, 5); lamp(-23, 3.4, -4.1, [1, .7, .4], 1.8, 5);
+  { const x = X - 69, z = Z + 3; prop('vMonk', x, z, Q, land(x, z) - 1.6, 3.6); } // the stone founder looks over the roofs
+  // trees as tall as towers, with decks and hanging bridges between them
+  const big = [[44, -44, 1], [16, -46, 1.06], [44, 45, 1.04], [14, 46.5, 1], [68, -19, 1.15], [70, 21, 1.1], [-30, -46, 1.05]]; for (const [u, v, s] of big) { const x = X + u, z = Z + v, g = Math.hypot(u, v) < 63 ? y : land(x, z) - .1; const f = Math.abs(u - 44) < 1 ? -1 : 1; /* turned so that no limb lies across the way to the bridge */ prop('gTree', x, z, f < 0 ? Math.PI : 0, g, s); for (const [a, b, h, q, k] of [[0, 0, 15.2, 2.1, 'deep5'], [6.4, -2.8, 7.4, 1.05, 'deep3'], [-6.2, -5, 9.2, 1.1, 'green5'], [-2.4, 7.6, 11.2, 1.1, 'deep3'], [2.6, -6.8, 13.2, 1.0, 'green5'], [-6.4, .8, 15.4, 1.0, 'deep5'], [4.8, 3.8, 16.8, 1.0, 'deep3']]) W.add(k, x + a * s * f, z + b * s * f, q * s, { y: g + h * s - (q > 2 ? 0 : 1.2), w: 0 }); lamp(u + 1.5, g - y + 10.6 * s, v + 3, [1, .74, .42], 2, 0); }
+  BRIDGES.push([X + 39.2, y + 8.5, Z - 43.6, X + 16 + 3.9, y + 8.98, Z - 45.2], [X + 39.1, y + 8.82, Z + 45.4, X + 14 + 3.7, y + 8.5, Z + 46.2]);
+  // small things: carts, pots, lamps along the street, a well, sacks of ore by the smithy
+  for (let i = 0; i < 6; i++) for (const s of [-1, 1]) { const u = 47 - i * 6.2, v = s * (4.7 + (i % 2) * .5); P('vLamp', u, v, 0, 1, .7, 1.8); lamp(u, 1.75, v, [1, .74, .42], 1.5, 5.5); }
+  for (const [k, u, v, r, s, w, h] of [['vStand', 33, 7.4, Math.PI, 1, 1.4, 2], ['vStand', 21, -8.4, .1, 1, 1.4, 2], ['vCart', 45.4, -8.6, .8, 1.1, 1.4, 1.1], ['vCart', 10, 25, 2, 1.1, 1.4, 1.1], ['vBarr', 33.2, -8.6, 0, 1, .8, 1], ['vBarr', 34.3, -8.9, .6, 1, .8, 1], ['vUrn', 22.7, -9.9, 0, 1, .6, .9], ['vUrn', 23.6, -10.2, 1, 1, .6, .9], ['vPot', 46.6, 7.6, 0, 1, 1, 1], ['vWell', 22, 9.6, .3, 1, 1.9, 1], ['vForge', 11.6, -12.4, .4, 1.1, 1.2, 1.2], ['vOre', 9, -13.2, 0, 1, 1.2, .7], ['vNet', -6, -26, .4, 1, 0, 0], ['vBush', 31.5, 14.4, 0, 1, 0, 0], ['vBush', 23.6, 14.6, .1, 1, 0, 0], ['vWheel', -21, 26, .8, 1, 2.6, 6], ['vArch', 22, 27, 2.8, .8, 0, 0]]) P(k, u, v, r, s, w, h);
+  for (const [u, v, k] of [[42, 19.6, 'pink0'], [8, -13.6, 'maple1'], [-6, -13.8, 'pink1'], [27, 21, 'maple1'], [-20, 14.6, 'pink0'], [48, -21, 'green5'], [-4, 44, 'green5'], [30, -40, 'pink1']]) W.add(k, X + u, Z + v, .82 + R() * .2, { y: y - .05 });
+  for (let i = 0; i < 90; i++) { const a = i * 2.3999, d = 60 + (i % 10) * 4.6, u = Math.sin(a) * d, v = Math.cos(a) * d, x = X + u, z = Z + v; if (u > 40 && Math.abs(v) < 13 || u > 58 && Math.abs(v) < 26 || u < -52 && Math.abs(v) < 16 || W.busy(x, z, 4)) continue; W.add(['pine', 'deep5', 'maple1', 'cedar'][i % 4], x, z, 1.1 + R() * .7, { brk: 1 }); }
+  for (const [u, v, up] of [[44.4, 41.6, 8.8], [16, -42.8, 8.98], [-44, 9.5, T], [31, -33, 0], [-20, -18, 0]]) { loot.push({ x: X + u, z: Z + v, y: y + up, k: 'chest', r: R() * 6, o: 0 }); solid(X + u, Z + v, .8, .8, .7, y + up); }
+  for (const [k, u, v, r, o] of [['chat', 30.6, -8, .4, { a: 9, b: 4 }], ['chat', 16, 8.6, 1.4, { a: 10, b: 2 }], ['chat', 43.6, 5.6, 2, { a: 12, b: 1 }], ['chat', 4, 19.4, 0, { a: 11, b: 5 }], ['chat', -23.4, -8.6, 1, { a: 3, b: 8 }]]) stand(k, X + u, y, Z + v, r, o);
+  SITES.push({ n: 'Деревня Журавля', x: X + 2, z: Z, ic: '🏯', c: '#b8402c', k: 'place', id: 'ring' });
+}
