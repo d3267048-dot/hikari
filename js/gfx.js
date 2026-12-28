@@ -243,7 +243,7 @@ export function foliageMaterial(tex, dk) {
       vW=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
     fragmentShader: COMMON + `uniform sampler2D uLeaf; uniform vec3 uMe; varying vec3 vC,vN,vW; varying vec2 vU; varying float vG;
       void main(){ vec4 t=texture(uLeaf,vU); float ds=distance(vW,cameraPosition); if(t.a<mix(.5,.2,smoothstep(12.,70.,ds)))discard; if(ds<16.){ vec3 e=uMe+vec3(0.,1.1,0.)-cameraPosition; float L=length(e); e/=L; vec3 q=vW-cameraPosition; float al=dot(q,e); float rr=length(q-e*al); float cut=max(1.-smoothstep(.7,1.9,rr+max(al-L+.6,0.)*4.),1.-smoothstep(1.2,2.6,ds))*step(L,14.)*(1.-vG); if(cut>.02&&smoothstep(.30,.70,textureLod(uNoise,vW.xz*.21+vW.y*vec2(.17,-.13),0.).r)<cut*1.05)discard; } vec3 n=normalize(vN); vec3 b=vC*t.rgb*1.1;
-        float d=dot(n,uSun),sh=shadow(vW+n*.25,n); float planes=d+(t.g-.72)*.50;
+        float d=dot(n,uSun),sh=shadow(vW+n*.25,n); float planes=d+(t.g-.72)*.32;
         float lit=(.17+.51*smoothstep(-.08,.05,planes)+.32*smoothstep(.50,.63,planes))*mix(.36,1.,sh);
         vec3 c=b*(mix(uGnd,uSky,n.y*.5+.5)*(1.16+.20*n.y)+uSunCol*lit*1.16); c+=b*vec3(.025,.13,.12)*(1.-lit)*(1.-uNight);
         vec3 vd=normalize(vW-cameraPosition);
@@ -253,7 +253,7 @@ export function foliageMaterial(tex, dk) {
         float sunward=smoothstep(.18,.85,back);
         float thin=smoothstep(.52,.78,t.g)*(1.-smoothstep(.83,.99,t.a));
         float day=(1.-uNight)*(1.-uRain);
-        c*=mix(vec3(1.),vec3(.76,.98,1.12),green*(1.-lit)*day);
+        c*=mix(vec3(1.),vec3(.72,.97,1.16),green*(1.-lit)*day);
         c+=b*uGlow*back*back*back*mix(.22,.48,green)*day*(.4+.6*sh);
         c+=vec3(.38,.31,.073)*green*day*sh*(.35+.65*sunward)*smoothstep(.25,.55,planes)*(.3+thin);
         c+=vec3(.11,.042,.035)*(1.-green)*day*sh*smoothstep(.55,.78,planes);
@@ -340,12 +340,12 @@ export function charMaterial(own) {
             float an=atan(abs(vSh.x),vSh.z),fu=vL.x/.078*sign(vSh.x+1e-4),fv=(vL.y-1.525)/.10,th=mix(-1.5,1.55,smoothstep(.55,2.45,an))+.30*fv*fv-.10*step(fv,-.55)-.34*exp(-(fv+.18)*(fv+.18)*14.)*smoothstep(.9,1.6,an),wd=fwidth(fu)*1.2+.015; fon=mix(fon,smoothstep(th-wd,th+wd,fu),smoothstep(-.005,.03,vL.z)*step(1.42,vL.y)); }
           float on=mix(smoothstep(-.02,.035,d),fon,skin)*mix(1.,sl,.85);
           float fr0=smoothstep(1.578,1.584,vL.y+textureLod(uNoise,vec2(vL.x*6.,.37),0.).r*.022-.011)*skin*step(.02,vL.z); on*=1.-fr0*.85; float nk=skin*(1.-smoothstep(1.428,1.434,vL.y-abs(vL.x)*.12))*step(vL.z,.085); on*=1.-nk*.7;
-          float pk=max(uSunCol.r,max(uSunCol.g,uSunCol.b))+.001; vec3 wm=mix(vec3(1.),uSunCol/pk,.34)*1.07,cs=mix(vec3(.72,.67,.84),vec3(.90,.75,.76),skin); { float cl=1.-skin,fw=fwidth(vCv)*.9+.02,nr=1.-smoothstep(5.,13.,length(cameraPosition-vW)); // folds: a dark pen line in the hollow, a lighter ridge beside it; hair gets grooves between the locks
+          float pk=max(uSunCol.r,max(uSunCol.g,uSunCol.b))+.001; vec3 wm=mix(vec3(1.),uSunCol/pk,.34)*1.07,cs=mix(vec3(.67,.65,.84),vec3(.94,.78,.77),skin); { float cl=1.-skin,fw=fwidth(vCv)*.9+.02,nr=1.-smoothstep(5.,13.,length(cameraPosition-vW)); // folds: a dark pen line in the hollow, a lighter ridge beside it; hair gets grooves between the locks
             float th=hair>.5?.07:.20; float fd=smoothstep(th-fw,th+fw,vCv),fs=smoothstep(th-.13-fw,th-.13+fw,vCv),rg2=smoothstep(.34-fw,.34+fw,-vCv);
             if(vF>2.5){ float oc=1.-smoothstep(mix(.30,.40,skin),mix(.37,.47,skin),vC.r); on*=1.-oc*mix(.9,.7,skin); fs=max(fs,(1.-smoothstep(.24,.30,vC.r))*.9); } /* baked shade: under the hood, the chin, the pocket flaps, between the locks */ vec3 deep=hair>.5?vec3(.42,.44,.62):mix(vec3(.70,.68,.78),vec3(.56,.46,.50),smoothstep(.06,.25,lum)),soft=hair>.5?vec3(.74,.76,.90):vec3(.80,.76,.84); float on2=cl*mix(.35,1.,nr); b*=mix(vec3(1.),soft,fs*on2*.85); b*=mix(vec3(1.),deep,fd*on2); b+=b*rg2*on2*(hair>.5?.55:.16)*(1.-fd)+rg2*on2*lum0(b)*.05; }
-          vec3 day=b*mix(cs,wm,on); day*=mix(1.,mix(.80,.92,skin),(1.-on)*smoothstep(-.42,-.50,d+(texture(uBody,vU).g-.5)*.12)*(1.-hair)); day*=1.+.10*on*smoothstep(.70,.74,d)*(1.-hair);
+          vec3 day=b*mix(cs,wm,on); day*=mix(1.,mix(.80,.92,skin),(1.-on)*(1.-smoothstep(-.50,-.42,d+(texture(uBody,vU).g-.5)*.12))*(1.-hair)); day*=1.+.10*on*smoothstep(.70,.74,d)*(1.-hair);
           vec3 l0=amb+uSunCol*lit*.62; float m=dot(l0,vec3(.333)); l0=mix(vec3(m),l0,.45); vec3 nt=b*mix(l0,vec3(1.),.22+.16*skin); c=mix(day*mix(1.,.80,uRain),nt,smoothstep(.25,.95,uNight));
-          float an=atan(vL.x,vL.z+.02),jg=textureLod(uNoise,vec2(an*1.7,.21),0.).r*.62+textureLod(uNoise,vec2(an*5.3,.63),0.).r*.38; float hh=s.y+(jg-.5)*.62; float ring=smoothstep(.40,.42,hh)*(1.-smoothstep(.50+(jg-.4)*.16,.525+(jg-.4)*.16,hh)); vec3 rc=mix(vec3(.30,.33,.44),uGlow*.62,(1.-smoothstep(.12,.42,uSun.y))*.75); c=mix(c,rc*mix(1.,.55,uNight)*mix(.55,1.,on),ring*hair*.78);
+          float an=atan(vL.x,vL.z+.02),jg=textureLod(uNoise,vec2(an*1.7,.21),0.).r*.62+textureLod(uNoise,vec2(an*5.3,.63),0.).r*.38; float hh=s.y+(jg-.5)*.62; float ring=smoothstep(.40,.42,hh)*(1.-smoothstep(.50+(jg-.4)*.16,.525+(jg-.4)*.16,hh)); vec3 rc=mix(vec3(.30,.33,.44),uGlow*.62,(1.-smoothstep(.12,.42,uSun.y))*.75); c=mix(c,rc*mix(1.,.55,uNight)*mix(.55,1.,on),ring*hair*.88);
           float wk=uWt*(1.-step(3.5,vF)*.6); c=mix(c,c*mix(vec3(.58,.60,.68),vec3(.92,.93,.97),skin),wk); float wsp=smoothstep(.66,.70,textureLod(uNoise,vec2(vL.x*7.+vL.z*5.,vL.y*.55+uTime*.035),0.).r); float wed=smoothstep(.50,.62,1.-max(dot(n,vd),0.)); c+=wk*mix(vec3(.10,.13,.18),uLamp*.5+.08,.35)*(wsp*.55*(1.-skin*.7)+wed*.8)*mix(1.,.6,uNight); }
         else if(uGhost<.05){ float lum=dot(b,vec3(.3,.55,.15)),skin=smoothstep(.10,.18,b.r-b.b)*step(.42,lum)*step(.9,vL.y); float on=smoothstep(-.02,.03,d)*mix(1.,sw0,.85),pk=max(uSunCol.r,max(uSunCol.g,uSunCol.b))+.001;
           vec3 wm=mix(vec3(1.),uSunCol/pk,.34)*1.07,day=b*mix(mix(vec3(.70,.66,.84),vec3(.90,.74,.75),skin),wm,on); vec3 l0=amb+uSunCol*lit*.62; float m=dot(l0,vec3(.333)); l0=mix(vec3(m),l0,.55); c=mix(day*mix(1.,.80,uRain),b*mix(l0,vec3(1.),.16),smoothstep(.25,.95,uNight)); }

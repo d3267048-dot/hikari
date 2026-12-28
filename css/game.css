@@ -157,3 +157,23 @@ body.photo #hud,body.photo #pops{display:none}#photo{position:fixed;inset:0;z-in
 #bagb:has(#wear:not([hidden])){grid-template-columns:1fr}#bagb:has(#wear:not([hidden])) #who2{display:none}
 #arc{position:fixed;inset:0;z-index:30;display:grid;justify-items:center;align-content:center;gap:10px;background:#07051299;color:#fff}#arc[hidden]{display:none}#arc canvas{height:min(74vh,150vw);aspect-ratio:160/200;image-rendering:pixelated;border:10px solid #2a1d5e;border-radius:14px;box-shadow:0 0 0 3px #ff5a9a,0 0 60px #6a4ae066;touch-action:none}#arc p{margin:0;font-size:14px;text-shadow:0 1px 3px #000}
 #appHow ol{margin:0;padding-left:24px;display:grid;gap:12px;font-size:17px;line-height:1.35}#appHow p{margin:18px 0 0;font-size:15px}
+
+/* Keep the skyline clear between the portrait and the map. */
+@media (min-width:761px) and (max-width:960px) {
+  #clock {left:56%;gap:6px;padding:3px 8px;font-size:13px}
+  #clock strong {font-size:17px;min-width:52px}
+  #stat {transform:scale(.86);transform-origin:top left}
+  #mate {transform:scale(.86);transform-origin:top left;top:calc(104px + var(--t))}
+}
+@media (max-width:960px) {
+  body:not(.touch) #tools {gap:4px;max-width:46vw;align-items:stretch}
+  body:not(.touch) #tools div {padding:5px 6px;font-size:12px;line-height:1.15}
+  body:not(.touch) #tools b {font-size:15px}
+  body:not(.touch) #pow {gap:5px}
+  body:not(.touch) #pow button {width:42px;height:42px}
+}
+@media (max-width:760px) {
+  body:not(.touch) #tools {bottom:calc(72px + var(--b));max-width:90vw}
+  body:not(.touch) #clock {left:calc(14px + var(--s));right:auto;top:calc(154px + var(--t));transform:none;font-size:12px;padding:3px 6px;gap:5px}
+  body:not(.touch) #clock strong {font-size:15px;min-width:46px}
+}
