@@ -4,7 +4,7 @@ self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 const put = async (key, r) => { if (r.ok && r.type === 'basic') { try { await (await caches.open(BOX)).put(key, r.clone()); } catch { /* no room: the game still runs from the net */ } } return r; };
 self.addEventListener('fetch', e => {
-  const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin || e.request.headers.has('range')) return;
+  const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin || e.request.headers.has('range') || u.pathname.endsWith('.apk')) return;
   const page = new URL('./', self.registration.scope).href, fromNet = key => fetch(e.request).then(r => put(key, r));
   if (e.request.mode === 'navigate') { if (u.pathname !== new URL(page).pathname && !u.pathname.endsWith('/index.html')) return; // the page itself: fresh when there is a net, the stored one after four seconds
     e.respondWith((async () => { const old = await caches.match(page, { cacheName: BOX }), net = fromNet(page); if (!old) return net; return Promise.race([net.catch(() => old), new Promise(r => setTimeout(() => r(old), 4000))]); })()); return; }
