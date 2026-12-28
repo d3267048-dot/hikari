@@ -184,9 +184,9 @@ Object.assign(CAST, {
 
 
 // ---------- weapons ----------
-const wmat = {};
+const wmat = {}; export const BOWS = new Set(['prism', 'plume', 'amber']);
 export function weapon(kind) {
-  if (kind !== 'bat' && kind !== 'katana' && kind !== 'baton') { const g = painted((kind === 'rodA' ? 'p/' : 'w/') + kind), o = new THREE.Group(); wmat.a ??= carMaterial(false); wmat.b ??= carMaterial(true); const bow = kind === 'prism' || kind === 'plume'; o.add(new THREE.Mesh(g, wmat.a), new THREE.Mesh(g, wmat.b)); o.scale.setScalar(bow ? 1.05 : .98); return o; }
+  if (kind !== 'bat' && kind !== 'katana' && kind !== 'baton') { const g = painted((kind === 'rodA' ? 'p/' : 'w/') + kind), o = new THREE.Group(); wmat.a ??= carMaterial(false); wmat.b ??= carMaterial(true); const bow = BOWS.has(kind); o.add(new THREE.Mesh(g, wmat.a), new THREE.Mesh(g, wmat.b)); o.scale.setScalar(bow ? 1.05 : .98); return o; }
   const b = new Body(), w = w1(0), T = (pts, r, c, s = 7, f = 1) => b.tube(pts, r, c, w, s, f), wood = hex(0xc8935a);
   if (kind === 'bat') { T([[0, 0, -.1], [0, 0, -.08], [0, 0, .08], [0, .02, .3], [0, .04, .62], [0, .042, .68], [0, .042, .7]], [.005, .024, .017, .024, .036, .034, .005], [hex(0x2a2428), hex(0x2a2428), wood, wood, wood, wood]); }
   else if (kind === 'baton') T([[0, 0, -.12], [0, 0, -.10], [0, 0, .06], [0, 0, .08], [0, 0, .52], [0, 0, .54]], [.004, .020, .018, .022, .020, .004], hex(0x23222c)); else if (kind === 'katana') { T([[0, 0, -.14], [0, 0, -.13], [0, 0, .08], [0, 0, .09]], [.004, .017, .016, .012], [hex(0xc23a2c), hex(0x2a2a3a), hex(0x2a2a3a)]); T([[0, 0, .085], [0, 0, .09], [0, 0, .1], [0, 0, .105]], [.005, .042, .042, .005], hex(0xe0b040), 10); T([[0, 0, .1], [0, .012, .4], [0, .045, .75], [0, .07, .9]], [.017, .016, .013, .001], [hex(0xdfe8f0), hex(0xf4faff), hex(0xffffff)], 6, .35); }
@@ -242,8 +242,8 @@ export async function loadHeroes(base = 'models/') {
 const CLIP = {}, ROW = 44; function play(name, p, w, out) { const c = CLIP[name], x = c.loop ? ((p % 1) + 1) % 1 * c.n : clamp(p) * c.n, i = Math.floor(x), f = x - i, a = i * ROW, b = (c.loop ? (i + 1) % c.n : Math.min(i + 1, c.n)) * ROW, K = c.k; for (let q = 0; q < ROW; q++) { let e = K[b + q] - K[a + q]; if (c.loop && q < 39 && b < a) e -= Math.round(e / TAU) * TAU; out[q] += (K[a + q] + e * f) * w; } }
 const POSE = new Float32Array(ROW);
 
-const SERIES = [[['jabX', 'fA2', 'upC', 'rhK'], ['cmb1', 'cmb2', 'mmaK', 'hurK'], ['fA1', 'fA2', 'fA3', 'capo'], ['fA1', 'vA2', 'cmb2', 'upC']], [['fA1', 'mmaK', 'jabX', 'capo'], ['cmb1', 'cmb2', 'vA2', 'rhK'], ['fA1', 'jabX', 'upC', 'hurK']]]; // two hands and two feet
-const LEAP = ['air', 'leap', 'leapS', 'flipS', 'leapI'], TW = new Float32Array(44); const ONCE = { getup: 'getup', stum: 'stum', angP: 'angP', point: 'point', draw: 'draw', sheath: 'sheath', carIn: 'carIn', carOut: 'carOut', vict: 'vict', climbH: 'climbH', roll: 'roll', corkL: 'corkL', corkR: 'corkR', flip: 'flip', climb: 'climb', landH: 'landH' };
+const SERIES = [[['jabX', 'fA2', 'upC', 'rhK'], ['cmb1', 'cmb2', 'mmaK', 'hurK'], ['fA1', 'fA2', 'fA3', 'capo'], ['hookP', 'cmb2', 'vA2', 'capo'], ['fA1', 'hookP', 'cmb2', 'upC']], [['fA1', 'mmaK', 'jabX', 'capo'], ['cmb1', 'hookP', 'vA2', 'rhK'], ['fA1', 'jabX', 'upC', 'hurK']]]; // two hands and two feet
+const LEAP = ['air', 'leap', 'leapS', 'flipS', 'leapI'], TW = new Float32Array(44); const ONCE = { getup: 'getup', stum: 'stum', angP: 'angP', point: 'point', draw: 'draw', sheath: 'sheath', carIn: 'carIn', carOut: 'carOut', vict: 'vict', climbH: 'climbH', roll: 'roll', corkL: 'corkL', corkR: 'corkR', flip: 'flip', climb: 'climb', landH: 'landH', jover: 'jover' };
 export class Actor {
   constructor(kind) {
     const o = CAST[kind], k = cache[kind] ??= { g: buildBody(o), t: faceTexture(o) }; this.kind = kind; this.o = o; this.g = new THREE.Group(); this.scale = o.scale || 1; this.g.scale.set(this.scale * (o.wide || 1), this.scale, this.scale * (o.wide || 1));
