@@ -13,7 +13,7 @@ import { at as cell, ROAD, land, slope, inCity, deckAt, region, shape, WATER, PL
 import { JETTY } from './rural.js';
 import { hider } from './hide.js';
 import { HULL } from './hulls.js';
-import { STAIRS } from './stairs.js';
+import { STAIRS, bridge } from './stairs.js'; import { BRIDGES } from './routes.js';
 import { loadVox, hasVox, addVox, addBoxes, voxGround, voxCollide, voxRay, voxCeil } from './vox.js';
 import { L, SIGN, V3, U, worldMaterial, buildingMaterial, contactMaterial, lineMaterial, foliageMaterial, waterMaterial, signMaterial, signTexture, GlowBatch, makeSky, quality } from './gfx.js';
 
@@ -692,9 +692,10 @@ const train = trainSet(6); for (const m of train.im) G.add(m);
   const tri = {}; for (const c of chunks) for (const n of ['m', 'fol']) if (c[n]) tri[n] = (tri[n] || 0) + c[n].geometry.index.count / 3;
   const cut = G.children.filter(o => o.isMesh && !o.isInstancedMesh && o.geometry.index?.count > 18000 && (o.geometry.attributes.aL || o.geometry.attributes.aR) && !chunks.some(c => c.m === o)).flatMap(o => tiles(o, 90));
   for (const k in STAIRS) for (const o of kit['s_' + k].list) addBoxes(STAIRS[k].b, o.x, o.y, o.z, o.r);
+  const bm = buildingMaterial(kit.brickA.t, 0, false), spans = BRIDGES.map(q => { const o = bridge(q); addBoxes(o.b, o.x, o.y, o.z, 0); const m = new THREE.InstancedMesh(o.g, bm, 1); m.setMatrixAt(0, new THREE.Matrix4().makeTranslation(o.x, o.y, o.z)); m.setColorAt(0, new THREE.Color(1, 1, 1)); m.renderOrder = -5; G.add(m); return { m, x: o.x, z: o.z }; });
   for (const k in props.by) if (hasVox(k)) for (const o of props.by[k]) { const e = o.m.elements, s = Math.hypot(e[0], e[2]); addVox(k, o.x, o.y, o.z, Math.atan2(e[8], e[10]), s); for (const q of solids) if (!q.hull && q.x1 - q.x0 > 3.5 && q.z1 - q.z0 > 3.5 && q.y1 - q.y0 > 2.5 && Math.hypot((q.x0 + q.x1) / 2 - o.x, (q.z0 + q.z1) / 2 - o.z) < 2) q.vx = 1; }
   LIVE = true;
-  return { tiles: cut, far, land: LD, grove, props, chest, kit: kitMeshes, train, G, chunks, glow, charms, wm, stats: { tri, glows: glow.n, signs: signs.i.length / 6, solids: solids.length, loot: loot.length, trees: grove.list.length, props: props.n } };
+  return { spans, tiles: cut, far, land: LD, grove, props, chest, kit: kitMeshes, train, G, chunks, glow, charms, wm, stats: { tri, glows: glow.n, signs: signs.i.length / 6, solids: solids.length, loot: loot.length, trees: grove.list.length, props: props.n } };
 }
 // a train of the author's cars: cab, middle cars, cab the other way round. set(x, y, z, heading): where its middle is
 export function trainSet(n) { const mat = propMat(), mk = (k, c) => { const m = new THREE.InstancedMesh(propGeo[k], mat, c); m.setColorAt(0, new THREE.Color(1, 1, 1)); for (let i = 0; i < c; i++) m.setColorAt(i, new THREE.Color(1, 1, 1)); m.frustumCulled = false; m.renderOrder = -6.4; return m; }, a = mk('trainA', 2), b = mk('trainB', Math.max(1, n - 2)), M = new THREE.Matrix4(); return { im: [a, b], n, set(x, y, z, r, eye, far, hid) { this.x = x; this.y = y; this.z = z; const c = Math.cos(r), s = Math.sin(r); let ia = 0, ib = 0; for (let k = 0; k < n; k++) { const o = (k - (n - 1) / 2) * 19.55, end = k === 0 || k === n - 1; const X = x + c * o, Z = z - s * o; if (X < -496 || eye && (Math.hypot(X - eye.x, Z - eye.z) > far || !sees(X - eye.x, Z - eye.z, 12) || hid?.(X - eye.x, Z - eye.z, 11, y, 5))) continue; /* inside the hill, far away or behind the houses */ M.makeRotationY(r + (k === n - 1 ? Math.PI : 0)).setPosition(X, y, Z); if (end) a.setMatrixAt(ia++, M); else b.setMatrixAt(ib++, M); } a.count = ia; b.count = ib; for (const m of [a, b]) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; } } }; }

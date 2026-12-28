@@ -1,6 +1,6 @@
 // Outside stairs people can really use: side-by-side flights, landings, railings. Local metres of the house they belong to.
 import * as THREE from 'three';
-const RAIL = 0, STEP = 79, DECK = 16, CONC = 22, BAR = .05;
+const RAIL = 0, STEP = 79, DECK = 16, CONC = 22, BAR = .05, FLAG = [34, 41, 52, 60];
 // k: what it looks like (palette colour), solid boxes and pictures are written down together
 class Kit {
   constructor() { this.b = []; this.v = []; this.bars = []; }
@@ -50,3 +50,11 @@ const PLAN = {
 const FOOT = { dzB: [[-.9, 3.3, 1.2], [-1.6, 4.9, 1]], dzD: [[-2.7, -.5, 1.4]], dzDt: [], brickA: [[-1, 7.6, 1.5]] }; // must stay free: x, z, radius
 export const STAIRS = {}; // name of the house -> { b: solid boxes, g, far }
 for (const n in PLAN) { const k = new Kit(); PLAN[n](k); STAIRS[n] = { b: k.b, tight: PLAN[n + 't'] ? n + 't' : null, only: n === 'dzDt', foot: FOOT[n], get g() { return this._g ??= k.geometry(); }, get far() { return this._f ??= k.geometry(.05); } }; }
+
+// a plank bridge from roof to roof with rope rails and paper flags; everything measured from its middle
+export function bridge([x0, y0, z0, x1, y1, z1]) {
+  const k = new Kit(), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2, dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, l = Math.hypot(dx, dz), X = Math.abs(dx) > Math.abs(dz), W = .62, at = t => [x0 + dx * t - cx, y0 + dy * t - cy + .04, z0 + dz * t - cz], n = Math.round(l / .46);
+  for (let i = 0; i < n; i++) { const p = at((i + .5) / n), h = l / n / 2 * .93, w = W + (i * 7 % 3) * .05; X ? k.box(p[0] - h, p[0] + h, p[1] - .07, p[1], p[2] - w, p[2] + w, STEP, 0) : k.box(p[0] - w, p[0] + w, p[1] - .07, p[1], p[2] - h, p[2] + h, STEP, 0); const H = h * 1.12; k.b.push(X ? [p[0] - H, p[0] + H, p[1] - .12, p[1], p[2] - W, p[2] + W] : [p[0] - W, p[0] + W, p[1] - .12, p[1], p[2] - H, p[2] + H]); if (Math.min(i, n - 1 - i) * l / n > 1.05) for (const s of [-1, 1]) { const o = s * (W + .05); k.b.push(X ? [p[0] - H, p[0] + H, p[1], p[1] + .85, p[2] + o - .03, p[2] + o + .03] : [p[0] + o - .03, p[0] + o + .03, p[1], p[1] + .85, p[2] - H, p[2] + H]); } }
+  const m = Math.max(3, Math.round(l / 2.4)), e = 1.15 / l; for (const s of [-1, 1]) { const side = t => { const p = at(e + (1 - 2 * e) * t), o = s * (W + .06); p[X ? 2 : 0] += o; return p; }, up = (p, h) => [p[0], p[1] + h, p[2]]; for (const h of [-.1]) k.bar(up(side(0), h), up(side(1), h), .12); for (let i = 0; i <= m; i++) { const p = side(i / m); k.bar(up(p, -.12), up(p, 1.08), .07); if (!i) continue; const a = side((i - 1) / m), c = side((i - .5) / m); for (const h of [1, .52]) { k.bar(up(a, h), up(c, h - .09), .035); k.bar(up(c, h - .09), up(p, h), .035); } for (let j = 1; j < 5; j++) { const q = side((i - 1 + j / 5) / m), y = q[1] + .93 - .3 * (j / 5) * (1 - j / 5); k.box(q[0] - (X ? .1 : .01), q[0] + (X ? .1 : .01), y - .24, y, q[2] - (X ? .01 : .1), q[2] + (X ? .01 : .1), FLAG[(i + j) % 4], 0); } } }
+  return { b: k.b, g: k.geometry(), x: cx, y: cy, z: cz };
+}
