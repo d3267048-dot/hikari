@@ -219,10 +219,74 @@ export function buildWorld(scene, renderer, kit, onStep) {
   const shade = [], ring = (x, z, w, d, y, r = 1.7) => { const a = [[-1, -1], [1, -1], [1, 1], [-1, 1]], P = (k, o) => [x + a[k][0] * (w / 2 + o), y, z + a[k][1] * (d / 2 + o)]; for (let i = 0; i < 4; i++) { const j = (i + 1) % 4, q = [[P(i, -.2), 1], [P(j, -.2), 1], [P(j, r), 0], [P(i, r), 0]]; for (const k of [0, 2, 1, 0, 3, 2]) shade.push(...q[k][0], q[k][1]); } };
   const DT = [[1.12, 1.10, 1.08], [.92, 1.06, 1.16], [1.18, .98, .92], [1.00, 1.12, .98], [1.20, 1.08, .86], [1.06, 1.02, 1.12]], HT = [[1.20, 1.12, 1.00], [1.26, 1.10, .92], [1.08, 1.13, 1.14], [1.24, 1.04, .94], [1.14, 1.16, 1.02], [1.22, 1.16, 1.10]], E2 = rng(515); const TI = [[1, .98, .94], [1.06, .98, .88], [.97, .97, .97], [1.06, .95, .88], [1.02, 1, .90]];
   // every shop on the ground floor gets a name of its own over the door
-  const shopNames = (q, x, y, z, f, n) => { const [nx, nz] = FN[f], H0 = [0, 2, 4, 5, 6, 7, 8, 9, 10, 12, 14, 15, 18, 19, 20]; let h = Math.abs(Math.round(x * 5 + z * 11)); for (let i = 0; i < n; i++) { const o = -q.fw / 2 + q.fw * (i + .5) / n, w = Math.min(q.fw / n - .75, 2.9), X = x + nz * o + nx * (q.fd / 2 + .06), Z = z - nx * o + nz * (q.fd / 2 + .06); h = h * 31 + 1717 & 65535; g.box(X + nx * .12, y + 3.0, Z + nz * .12, nx ? .24 : w + .1, .80, nx ? w + .1 : .24, { c: C.dark }); signQuad(X + nx * .27, y + 3.05, Z + nz * .27, w, .70, nx, nz, SIGN.h[H0[(h >> 4) % H0.length]], 1, (h % 97) / 97); } };
+  // Narrow timber eaves above selected shopfronts. Local x follows the facade,
+  // local z points out into the street. All trim stays above the player.
+  function shopEaves(x,y,z,nx,nz,w,id) {
+    const noodle = id===0, cafe = id===12;
+    const clothColor = hex(noodle ? 0xb83628 : cafe ? 0x974c63 : id===10 ? 0x225477 : 0x247267);
+    const wood = hex(0x603332), edge = hex(0xd88b48);
+    const point = (a,b,d) => [x+nz*a+nx*d,y+b,z-nx*a+nz*d];
+    const bar = (a,b,d,width,height,depth,c) => g.box(...point(a,b,d),
+      nx ? depth : width, height, nx ? width : depth, {c,ink:false,faces:63});
+    bar(0,3.44,.32,w+.3,.105,.74,wood);
+    bar(0,3.46,.7,w+.32,.052,.055,edge);
+    for (const side of [-1,1]) {
+      const a = side * (w/2+.026);
+      bar(a,2.58,.25,.092,.87,.15,wood);
+      g.beam(point(a,3.1,.28),point(a,3.43,.65),.074,wood);
+    }
+    const flag = w/4;
+    bar(0,2.57,.32,w+.14,.055,.062,edge);
+    for(let j=0;j<4;j++) {
+      const start = (j-2)*flag+.014;
+      const at = (u,v) => point(start+u*(flag-.028),2.12+.46*v,.32+.042*Math.sin(u*Math.PI));
+      for (let col=0;col<2;col++) {
+        const a=col*.5, b=a+.5;
+        g.quad(at(a,0),at(b,0),at(b,1),at(a,1),[nx,0,nz],
+          [[a,0],[b,0],[b,1],[a,1]],clothColor,L.plain,noodle ? 7 : 9);
+      }
+    }
+  }
+  const shopNames = (q, x, y, z, f, n) => {
+    const [nx, nz] = FN[f], H0 = [0, 2, 4, 5, 6, 7, 8, 9, 10, 12, 14, 15, 18, 19, 20]; let h = Math.abs(Math.round(x * 5 + z * 11));
+    for (let i = 0; i < n; i++) {
+      const o = -q.fw / 2 + q.fw * (i + .5) / n, w = Math.min(q.fw / n - .75, 2.9), X = x + nz * o + nx * (q.fd / 2 + .06), Z = z - nx * o + nz * (q.fd / 2 + .06);
+      h = h * 31 + 1717 & 65535;
+      g.box(X + nx * .12, y + 3.0, Z + nz * .12, nx ? .24 : w + .1, .80, nx ? w + .1 : .24, { c: C.dark });
+      const id = H0[(h >> 4) % H0.length];
+      signQuad(X + nx * .27, y + 3.05, Z + nz * .27, w, .70, nx, nz, SIGN.h[id], 1, (h % 97) / 97);
+      if (w > 1.8 && [0,7,9,10,12].includes(id)) shopEaves(X,y,Z,nx,nz,w,id);
+    }
+  };
   // things on the flat roofs: somewhere to climb, hide and jump from
   const RSOL = { tankW: [2.8, 2.6, 3.05], stairH: [2.8, 2.4, 2.68], billB: [6.4, .4, 4.3], mastA: [.7, .7, 2.6], dishB: [.8, .8, 1.3], ringA: [.7, .7, 1], combA: [.4, .4, 1], drumR: [.7, .7, 1.2] }, RCH = { tankW: .5, stairH: .75, billB: .62, mastA: .45, dishB: .55, ringA: .35, combA: .45, drumR: .4 };
-  const roofSet = (k, x, z, f, y) => { const T = ROOFS[k]; if (!T) return; const q = rng(Math.abs(Math.round(x * 7 + z * 13)) + 31), r = [0, Math.PI / 2, Math.PI, -Math.PI / 2][f], c = Math.round(Math.cos(r)), n = Math.round(Math.sin(r)), Y = y + T.h; for (const [m, a, b] of T.at) { if (q() > RCH[m]) continue; const X = x + a * c + b * n, Z = z - a * n + b * c, [w, d, h] = RSOL[m]; props.add(m, X, Y, Z, r + (m === 'dishB' ? (q() - .5) * 1.2 : 0), 1); solid(X, Z, f % 2 ? d : w, f % 2 ? w : d, h, Y); if (m === 'tankW') solid(X, Z, 1.25, 1.25, 5.3, Y); else if (m === 'mastA') light(X, Y + 5, Z, [1, .15, .1], 1.6, 0, 0); else if (m === 'stairH') light(X - .35 * c + 1.4 * n, Y + 2.3, Z + .35 * n + 1.4 * c, [1, .78, .46], 1.6, 4, .2); else if (m === 'billB') { const [nx, nz] = FN[f], i = q() * SIGN.h.length | 0; for (const e of [0, 1]) signQuad(X + nx * .15, Y + 2.76 - e * 1.5, Z + nz * .15, 6.0, 1.45, nx, nz, SIGN.h[(i + e * 7) % SIGN.h.length], 1, q()); for (const e of [-2.2, 2.2]) light(X + e * c + n, Y + 4.2, Z - e * n + c, [1, .9, .7], 1.8, 0, 0); } } };
+  // Koinobori. The rings, forked hem and ropes share the district's static batch.
+  // Wind is applied to the fabric only. The mouth stays pinned to its bridle.
+  function carp(x, y, z, length, dye, sides = 8) {
+    const mouth = x + length * .16, cord = hex(0xffdf98);
+    const rings = [[0,.089],[.045,.095],[.20,.118],[.40,.112],[.62,.085],[.81,.050],[1,.116]];
+    const section = (i,j) => {
+      const [u,r] = rings[i], a = TAU * j / sides, h = Math.sin(a), d = Math.cos(a);
+      const fork = i === rings.length - 1 ? .118 * (1 - Math.abs(h)) : 0;
+      return [mouth + length * (u - fork), y + length * (h*r - .095*u), z + length*d*r*.73];
+    };
+    for (const j of [sides/4, 3*sides/4]) g.beam([x,y,z],section(0,j),.018,cord);
+    for (let j=0; j<sides; j++) {
+      const a = TAU * (j+.5) / sides;
+      const v = k => .5 + Math.sin(TAU*k/sides)*.5;
+      for (let i=0; i<rings.length-1; i++) {
+        const u = rings[i][0], t = rings[i+1][0];
+        g.quad(section(i,j), section(i+1,j), section(i+1,j+1), section(i,j+1),
+          [0,Math.sin(a),Math.cos(a)], [[u,v(j)],[t,v(j)],[t,v(j+1)],[u,v(j+1)]], dye, L.plain, 10);
+      }
+    }
+  }
+  const roofSet = (k, x, z, f, y) => { const T = ROOFS[k]; if (!T) return; const q = rng(Math.abs(Math.round(x * 7 + z * 13)) + 31), r = [0, Math.PI / 2, Math.PI, -Math.PI / 2][f], c = Math.round(Math.cos(r)), n = Math.round(Math.sin(r)), Y = y + T.h; for (const [m, a, b] of T.at) { if (q() > RCH[m]) continue; const X = x + a * c + b * n, Z = z - a * n + b * c, [w, d, h] = RSOL[m]; props.add(m, X, Y, Z, r + (m === 'dishB' ? (q() - .5) * 1.2 : 0), 1); solid(X, Z, f % 2 ? d : w, f % 2 ? w : d, h, Y); if (m === 'tankW') solid(X, Z, 1.25, 1.25, 5.3, Y); else if (m === 'mastA') {
+      light(X, Y + 5, Z, [1, .15, .1], 1.6, 0, 0);
+      // No extra calls to the shared random sequence or changes to collisions.
+      const mark = Math.abs(Math.round(X * 17 + Z * 31));
+      if (mark % 5 === 0) carp(X, Y+4.32, Z, 2.55, hex(mark%2 ? 0xdb3b2c : 0x196798), 4);
+    } else if (m === 'stairH') light(X - .35 * c + 1.4 * n, Y + 2.3, Z + .35 * n + 1.4 * c, [1, .78, .46], 1.6, 4, .2); else if (m === 'billB') { const [nx, nz] = FN[f], i = q() * SIGN.h.length | 0; for (const e of [0, 1]) signQuad(X + nx * .15, Y + 2.76 - e * 1.5, Z + nz * .15, 6.0, 1.45, nx, nz, SIGN.h[(i + e * 7) % SIGN.h.length], 1, q()); for (const e of [-2.2, 2.2]) light(X + e * c + n, Y + 4.2, Z - e * n + c, [1, .9, .7], 1.8, 0, 0); } } };
   const put = (k, x, z, f, o = {}) => { const q = kit[k], side = f % 2, w = side ? q.fd : q.fw, d = side ? q.fw : q.fd, y = o.y ?? .15; q.list.push({ x, y, z, wall: !o.soft && !o.rot && /^(mid|tall|med)\d/.test(k) ? [w,d] : null, r: [0, Math.PI / 2, Math.PI, -Math.PI / 2][f] + (o.rot || 0), c: o.c || (e => k[0] === 'd' && k[1] === 'z' ? DT[Math.abs(Math.round(x * 3 + z * 5)) % DT.length] : e)(R.pick(k.startsWith('hs') ? HT : TI)) }); if (!o.soft) { const sd = solid(x, z, w, d, q.h, y - .1); if (hasVox(k)) sd.vx = 1; sd.rf = { q, x, y, z, r: [0, Math.PI / 2, Math.PI, -Math.PI / 2][f] + (o.rot || 0) }; } if (!o.soft) for (const b of JUT[k] || []) turned(x, z, y, [0, Math.PI / 2, Math.PI, -Math.PI / 2][f] + (o.rot || 0), b).vx = hasVox(k) ? 1 : 0; if (!o.soft && !o.rot) roofSet(k, x, z, f, y); if (!o.soft && STAIRS[k] && !STAIRS[k].only) kit['s_' + k].list.push({ x, y, z, wall: null, r: [0, Math.PI / 2, Math.PI, -Math.PI / 2][f] + (o.rot || 0), c: [1, 1, 1] }); if (k === 'dzC') for (const e of [0, 2]) { const [nx, nz] = FN[(f + e) % 4], h = Math.abs(Math.round(x * 5 + z * 11)) + e * 3, d = e ? 3.55 : 5.05; signQuad(x + nx * d, y + 3.02, z + nz * d, 5.2, .82, nx, nz, SIGN.h[h % SIGN.h.length], 1, .4); } if (!o.soft && !o.rot && /^(mid|tall)\d/.test(k)) shopNames(q, x, y, z, f, k === 'mid3' || k[0] === 't' ? 4 : 3); ring(x, z, w, d, y + .025); for (let e = 0; e < (o.soft ? 0 : 9); e++) { const v = E2() < .5, s = E2() < .5 ? 1 : -1, a = (E2() - .5) * .92, px = x + (v ? s * (w / 2 + .16) : a * w), pz = z + (v ? a * d : s * (d / 2 + .16)); if (inCanal(px, pz)) continue; lv.tuft(E2, px, y, pz, .34 + E2() * .4, .14 + E2() * .22, TL.grass, E2() < .5 ? C.green[1] : C.deep[1]); if (e < 2) lv.flat(E2, px, y + .035, pz, .55, TL.fallen, [.62, .56, .32]); } if (!o.soft) for (const s of [-1, 1]) if (E2() < .30) { const v = E2() < .5, t = E2() < .5 ? 1 : -1, px = x + (v ? s * (w / 2 + .42) : t * (w / 2 - .7)), pz = z + (v ? t * (d / 2 - .7) : s * (d / 2 + .42)); if (inCanal(px, pz)) continue; const k = ['potsA', 'barrelB', 'crateB', 'potTreeA', 'potsA', 'barrelA'][E2() * 6 | 0]; prop(k, px, pz, E2() * 6, y); if (k[0] !== 'p') solid(px, pz, .7, .7, 1, y - .1); } /* things stand at the corners */ return { ...q, w, d }; };
   // yard side: doors, air conditioners, pipes, cameras
   const backside = (q, x, z, f) => { const [nx, nz] = FN[(f + 2) % 4], X = x + nx * (q.fd / 2 + .02), Z = z + nz * (q.fd / 2 + .02), r = Math.atan2(nx, nz), at = (k, o, y) => prop(k, X + nz * o, Z - nx * o, r, y), w = q.fw; const old = zone === 'old'; at('door' + R.int(old ? 0 : 1, old ? 3 : 5), -w * .22, .15); if (R() < .5) at('pipes', w * .16, .15); else if (!old) at(R.pick(['acB', 'acC']), w * .2, .9); if (!old) for (let y = 4.4; y < Math.min(q.h - 3, 14); y += 3.2) for (const o of [-.3, .05, .32]) if (R() < .42) at(R.pick(['acA', 'acA', 'acB', 'acC']), w * o, y); if (R() < .45) at('cctv', w * .42, 3.3); };
@@ -466,6 +530,13 @@ props.add('trainA', X - 19.6, .32, Z + 28.2); props.add('trainB', X, .32, Z + 28
         light(a,4.32,z,[1,.69,.34],2.25,0,0);
         light(a,4.2,z,[1,.75,.38],2.6,7,.65);
         banner(x,z,4.0,side,1);
+        // The two lamp posts also carry the station's festival streamers.
+        const high = side > 0 ? 7.24 : 6.72;
+        g.cyl(x,4.59,z,.052,high-4.59,{c:iron,seg:8});
+        g.cyl(x,high-.14,z,.083,.16,{c:gold,seg:8});
+        g.ball(x,high+.06,z,.124,{c:gold});
+        carp(x,high-.28,z,2.48,hex(0x154d91));
+        carp(x,high-1.08,z,1.88,hex(0xdf382a));
       }
       alley(X-2.0,Z+.14,1); alley(X+10.45,Z+5.52,-1);
       // Ume's noodle shop, open towards the square

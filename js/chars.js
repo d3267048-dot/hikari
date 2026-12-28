@@ -62,7 +62,7 @@ const LOOK = {
 // eyes: how far the lids move, size of the iris, inner and outer end of the brow
 const EYES = [{ z: 1.05 }, { shut: 1, bi: 8, bo: 8 }, { up: 13, lo: -8, ir: .86, bi: 46, bo: -4, w: 1.5, z: 1.10 }, { shut: 2, bi: -6, bo: 6, w: 1.2, z: 1.12 }, { up: -20, lo: 9, ir: .58, bi: -14, bo: 2, w: 1.3, z: 1.16 }, { up: 9, lo: -11, bi: 30, bo: 2, w: 1.35, z: 1.06 }, { up: 9, lo: -2, ir: 1.04, bi: -18, bo: 30, w: 1.25, z: 1.06 }, { up: 25, lo: -2, bi: 14, bo: -6 }];
 const LIPS = [1.12, 1.35, 1.55, 1.25, 1.75, 1.5, 1.3, 1.55]; // moods are drawn large, or nobody sees them from the game camera
-export const MOOD = { calm: [0, 0], smile: [0, 1], happy: [3, 7], shock: [4, 4], angry: [2, 5], rage: [2, 2], firm: [5, 0], sad: [6, 6], doubt: [7, 6], hurt: [5, 5], tired: [6, 3], pant: [0, 3] };
+export const MOOD = { calm: [0, 0], smile: [0, 1], happy: [3, 7], shock: [4, 4], angry: [2, 5], rage: [2, 2], firm: [5, 0], sad: [6, 6], doubt: [7, 6], hurt: [5, 5], tired: [6, 3], pant: [0, 3], sprint: [5, 3] };
 function heroFace(n, f) {
   const big = matchMedia('(pointer: coarse)').matches ? 512 : 640, c = document.createElement('canvas'); c.width = big * 4; c.height = big * 2; const g = c.getContext('2d'), L = LOOK[n], k = (f.e[1][0] - f.e[0][0]) / L.sep, mid = (f.e[0][0] + f.e[1][0]) / 2, P = (a) => { g.beginPath(); g.moveTo(a[0], a[1]); for (let i = 2; i < a.length; i += 6) g.bezierCurveTo(a[i], a[i + 1], a[i + 2], a[i + 3], a[i + 4], a[i + 5]); };
   const at = (u, v, sx, fn) => { g.save(); g.translate(u, 1 - v); g.scale(k * sx, k); fn(); g.restore(); }; g.lineCap = g.lineJoin = 'round';
@@ -336,6 +336,28 @@ export class Actor {
     }
     let rx = this.fl && !s.act ? this.fr || 0 : 0; if (s.act === 'roll' && !this.rig?.fc) { k = 34; rx = p * TAU; S(0, 0); S(1, .9); S(2, .5); for (const a of [7, 10]) S(a, -1.7); for (const a of [8, 11]) S(a, 2); for (const a of [3, 5]) S(a, -1.1); for (const a of [4, 6]) S(a, -1.5); hy = -.38; }
     if (!s.rod) t[39] = 0; if (s.act !== 'hit') this.ha = 0; if (this.cl) { const o = this.cl; this.cl = null; for (let i = 0; i < 39; i++) t[i] = o[i]; if (this.rig?.plain && !this.rig.arms) for (let i = 9; i < 21; i++) t[i] = 0; t[39] = o[39]; hy = o[42]; k = s.act ? 85 : 22; this.fz = damp(this.fz || 0, o[43], 60, dt); if (!s.act || s.act === 'draw' || s.act === 'sheath') { const w = clamp(v / 1.6); if (w > 0) { const l = POSE.fill(0); play('walk', this.ph / TAU, 1, l); for (let i = 21; i < 39; i++) t[i] = lerp(t[i], l[i], w); hy = lerp(hy, l[42], w); } } } else if (s.act !== 'atk' && Math.abs(this.r[1]) > Math.PI) this.r[1] -= Math.round(this.r[1] / TAU) * TAU;
+    // Keep the speaking gesture tied to the start of the line, independent of frame rate.
+    if (this.rig?.fc && s.talk && !s.act && !s.air && !s.down && !s.ride && !s.swim && !s.put) {
+      this.speechTime = (this.speechTime || 0) + dt;
+      const beat = (start, end) => {
+        const phase = clamp((this.speechTime - start) / (end - start));
+        return Math.sin(Math.PI * phase) ** 2;
+      };
+      const david = this.kind === 'david', lift = beat(.03,.73), answer = beat(.72,1.33);
+      const surprised = this.mood === 'shock' || this.mood === 'doubt';
+      const serious = this.mood === 'angry' || this.mood === 'firm' || this.mood === 'rage';
+      const soft = this.mood === 'sad' || this.mood === 'hurt' || this.mood === 'tired';
+      const stress = soft ? .3 : serious ? 1.15 : 1;
+      // David tips his head, Demid punctuates the sentence with a forward nod.
+      t[6] += (surprised ? -.145 : serious ? .14 : soft ? .17 : .065) * lift + .06 * answer;
+      t[8] += (david ? -.105 : .045) * (surprised ? 1.6 : 1) * lift;
+      t[3] += (serious ? .09 : .035) * lift;
+      if (!this.wk) {
+        t[9] -= stress * (.21*lift + .08*answer);
+        t[11] += stress * (david ? .18 : .08) * lift;
+        t[12] -= stress * (.13*lift - .09*answer);
+      }
+    } else this.speechTime = 0;
     this.lk = damp(this.lk, s.down || s.act || s.swim ? 0 : clamp(s.look || 0, -.95, .95), 5, dt); t[7] += this.lk * .72; t[4] += this.lk * .16;
     const q = 1 - Math.exp(-k * dt), r = this.r, W = a => Math.abs(a - Math.round(a / TAU) * TAU); if (this.rig?.fc || this.o.zomb) for (let i = 0; i < 39; i += 3) { const x = t[i], y = t[i + 1], z = t[i + 2], a = r[i], b = r[i + 1], c = r[i + 2]; const n0 = W(x - a) + W(y - b) + W(z - c); if (n0 > 2 && W(x - a - Math.PI) + W(y - Math.PI + b) + W(z - c - Math.PI) < n0 - .8) { r[i] = a + Math.PI; r[i + 1] = Math.PI - b; r[i + 2] = c + Math.PI; } } /* the same turn written the other way, so that a limb never takes the long way round */ for (let i = 0; i < 42; i++) { let d = t[i] - r[i]; if (d > Math.PI || d < -Math.PI) { const w = Math.round(d / TAU) * TAU; r[i] += w; d -= w; } r[i] += d * q; } this.hy = damp(this.hy, hy, k, dt);
     for (let i = 0; i < 14; i++) { const b = this.b[i]; b.rotation.set(r[i * 3] + (i === 0 ? rx : 0), r[i * 3 + 1], r[i * 3 + 2]); const f = this.rig?.off[i]; if (f) { if (f[0]) b.quaternion.premultiply(f[0]); if (f[1]) b.quaternion.multiply(f[1]); } } if (this.rig?.fc) this.b[0].position.z = this.rig.J[0][2] + (this.fz || 0); this.b[0].position.y = this.y0 + this.hy + (this.o.ghost ? Math.sin(tm * 2.1) * .03 : 0);
@@ -343,8 +365,30 @@ export class Actor {
       const u = s.rod.t, a = s.rod.st === 'cast' ? lerp(lerp(.95, 2.35, smooth(.15, .48, u)), .42, smooth(.50, .72, u)) : s.rod.st === 'reel' ? .85 + Math.sin(tm * 17) * .05 : .42 + Math.sin(tm * 1.7) * .02; this.ra2 = damp(this.ra2 ?? .95, a, 22, dt); this.g.updateMatrixWorld(true); this.b[13].getWorldQuaternion(Q1).invert(); this.g.getWorldQuaternion(Q2); w.quaternion.copy(Q1.multiply(Q2)).multiply(Q2.setFromAxisAngle(X1, -this.ra2)); } } else this.ra2 = undefined;
     // blink, shout
     { // loose things follow the movement: hair, hood, the hem of the jacket
-      const a = this.g.rotation.y, tr = clamp(((a - (this.ra ?? a) + 9.42478) % TAU - Math.PI) / Math.max(dt, .004), -7, 7), run2 = clamp(v / 8); this.ra = a; const w = this.sw, bob = Math.sin(this.ph * 2) * .011 * run2; w.x = damp(w.x, tr * -.0034 + Math.sin(tm * 1.3) * .0035, 7, dt); w.y = damp(w.y, (s.air ? .020 : 0) + bob, 11, dt); w.z = damp(w.z, -.034 * run2 - (s.act === 'roll' ? .02 : 0) + Math.sin(tm * 1.9 + 1) * .003, 7, dt); this.u.uSw.value.copy(w); }
-    if (this.rig?.fc) { const own = this.mood && this.mood !== 'calm', m = MOOD[s.act === 'hit' ? 'shock' : s.act === 'atk' || s.act === 'cast' || s.act === 'throw' ? 'rage' : s.block || s.act === 'shoot' ? 'firm' : own || s.talk ? this.mood : s.feel] || MOOD.calm, sy = Math.sin(Math.floor(tm * 9.5) * 12.9898 + 4) * 43758.5, vis = sy - Math.floor(sy), blink = (tm % 3.7) < .13 || (tm % 11.1 > 3.95 && tm % 11.1 < 4.07), talk = s.talk && Math.sin(tm * 2.1) + Math.sin(tm * 3.7) > -1.25; this.u.uFr.value = s.down || s.sleep ? 1 : blink && m[0] !== 3 && m[0] !== 4 ? 1 : m[0]; this.u.uFm.value = s.down || s.sleep ? 0 : s.act === 'atk' || s.act === 'throw' || s.act === 'cast' ? 2 : talk ? (vis < .26 ? (m[1] === 7 ? 1 : m[1] === 4 ? 4 : m[1]) : vis < .56 ? 3 : vis < .74 ? 4 : m[1] === 7 ? 7 : m[1] === 5 || m[1] === 4 ? 2 : vis < .9 ? 3 : 7) /* lips change shape nine times a second */ : s.talk ? (m[1] === 7 ? 1 : m[1]) : m[1]; } else
+      const a = this.g.rotation.y, tr = clamp(((a - (this.ra ?? a) + 9.42478) % TAU - Math.PI) / Math.max(dt, .004), -7, 7), run2 = clamp(v / 8); this.ra = a; const w = this.sw; let bob = Math.sin(this.ph * 2) * .011 * run2;
+      // A short, damped follow-through on touchdown. Only affect the cloth and hair.
+      if (this.rig?.fc) {
+        const falling = s.air && !s.wall && !s.climb && !s.swim && !s.ride && !s.down;
+        if (falling) {
+          this.fallSpeed = Math.max(this.fallSpeed || 0, -(s.vy || 0));
+          this.rebound = 0;
+        } else {
+          if (this.fallSpeed && !s.air && !s.swim && !s.down && !s.ride && !s.wall && !s.climb) {
+            this.rebound = smooth(2, 10, this.fallSpeed);
+            this.impactAge = 0;
+          }
+          this.fallSpeed = 0;
+        }
+        if (this.rebound) {
+          const age = this.impactAge += dt;
+          if (age > .38) this.rebound = 0;
+          else bob -= .047 * this.rebound * Math.sin(age * 24) * Math.exp(-age * 8);
+        }
+      }
+      w.x = damp(w.x, tr * -.0034 + Math.sin(tm * 1.3) * .0035, 7, dt); w.y = damp(w.y, (s.air ? .020 : 0) + bob, 11, dt); w.z = damp(w.z, -.034 * run2 - (s.act === 'roll' ? .02 : 0) + Math.sin(tm * 1.9 + 1) * .003, 7, dt); this.u.uSw.value.copy(w); }
+    if (this.rig?.fc) {
+      const focused = s.wall || s.climb || (v > 6.5 && !s.ride && !s.swim);
+      const own = this.mood && this.mood !== 'calm', m = MOOD[s.act === 'hit' ? 'shock' : s.act === 'atk' || s.act === 'cast' || s.act === 'throw' ? 'rage' : s.block || s.act === 'shoot' ? 'firm' : own || s.talk ? this.mood : focused && s.feel === 'pant' ? 'sprint' : focused && (!s.feel || s.feel === 'calm') ? 'firm' : s.feel] || MOOD.calm, sy = Math.sin(Math.floor(tm * 9.5) * 12.9898 + 4) * 43758.5, vis = sy - Math.floor(sy), blink = (tm % 3.7) < .13 || (tm % 11.1 > 3.95 && tm % 11.1 < 4.07), talk = s.talk && Math.sin(tm * 2.1) + Math.sin(tm * 3.7) > -1.25; this.u.uFr.value = s.down || s.sleep ? 1 : blink && m[0] !== 3 && m[0] !== 4 ? 1 : m[0]; this.u.uFm.value = s.down || s.sleep ? 0 : s.act === 'atk' || s.act === 'throw' || s.act === 'cast' ? 2 : talk ? (vis < .26 ? (m[1] === 7 ? 1 : m[1] === 4 ? 4 : m[1]) : vis < .56 ? 3 : vis < .74 ? 4 : m[1] === 7 ? 7 : m[1] === 5 || m[1] === 4 ? 2 : vis < .9 ? 3 : 7) /* lips change shape nine times a second */ : s.talk ? (m[1] === 7 ? 1 : m[1]) : m[1]; } else
     this.u.uFr.value = s.act === 'atk' || s.act === 'throw' || s.act === 'claw' || s.act === 'slam' || s.act === 'hit' ? 2 : s.down ? 1 : (tm % 3.7) < .13 || (s.talk && Math.sin(tm * 11) > .2 && Math.sin(tm * 2.3) > -.4) ? ((tm % 3.7) < .13 ? 1 : this.rig && !this.rig.plain ? 3 : 2) : 0;
     this.u.uFlash.value = Math.max(0, this.u.uFlash.value - dt * 7);
   }

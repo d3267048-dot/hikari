@@ -84,6 +84,11 @@ export function worldMaterial() {
           float swing=sin(uTime*2.1+dot(position.xz,vec2(1.6,1.3))-uv.y*3.);
           vW+=abs(normal)*(aL.y==7.?.04:.1)*swing*(1.-uv.y);
         }
+        if(aL.y==10.){
+          float u=uv.x, phase=position.z*.8+uTime*3.15-u*7.;
+          vW.z+=u*(.22*sin(phase)+.26*sin(uTime*1.33+position.z));
+          vW.y+=u*(.095*cos(phase*.76)+.12*sin(uTime*1.75+position.z));
+        }
         if(aL.y==6.) {
           float t=uTime*2.4+position.x*1.73-uv.y*4.;
           vW.z+=.075*(1.-uv.y)*sin(t);
@@ -131,6 +136,25 @@ export function worldMaterial() {
           float printMask=1.-smoothstep(-aa,aa,min(ink,hem));
           vec3 dye=mix(vC,vec3(1.,.89,.64),printMask);
           c=dye*(.92+.08*cos(12.*vU.x+vU.y))*(vec3(.94,.89,.92)*(1.-uNight*.54)+uSunCol*lit*.43);
+        }
+        if(k==10.){
+          // Indigo scales, ivory seams and a gold ring around a lacquered eye.
+          vec2 p=vec2(vU.x*4.5,vU.y-.5);
+          float aa=clamp(fwidth(p.x)+fwidth(p.y),.01,.19);
+          float eye=length(p-vec2(.68,.10));
+          float row=floor((p.y+.5)*4.);
+          vec2 cell=vec2(fract(p.x*2.6+row*.5)-.5,fract((p.y+.5)*4.)-.5);
+          float arc=abs(length((cell+vec2(.33,0.))*vec2(1.,.69))-.53);
+          float scales=(1.-smoothstep(.045,.055+aa*2.,arc))*step(1.27,p.x)*step(p.x,3.55);
+          vec3 paper=vec3(1.,.923,.745);
+          vec3 fabric=mix(vC,paper,.42*scales+.16*(1.-vU.y));
+          float stripe=min(abs(p.x-.13)-.068,abs(p.x-1.14+p.y*p.y)-.05);
+          stripe=min(stripe,abs(p.x-3.67)-.055);
+          fabric=mix(fabric,paper,1.-smoothstep(-aa,aa,stripe));
+          fabric=mix(fabric,vec3(1.,.66,.09),1.-smoothstep(.215-aa,.215+aa,eye));
+          fabric=mix(fabric,vec3(.048,.042,.096),1.-smoothstep(.15-aa,.15+aa,eye));
+          fabric=mix(fabric,paper,1.-smoothstep(.04,.04+aa,length(p-vec2(.63,.16))));
+          c=fabric*(.82+.18*n.y)*(vec3(.92,.91,1.)*(1.-.58*uNight)+uSunCol*lit*.47);
         }
         if(k==6.){
           // Hikari station mark: a sunrise above two folded ridges.

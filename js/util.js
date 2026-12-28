@@ -32,10 +32,42 @@ function unpack(q, len, seg) {
   return a.buffer;
 }
 let pack; export const loadPack = onP => pack ??= (async () => {
-  const all = new Uint8Array(PACK); let n = 0; for (let k = 0; n < PACK; k++) try { // a broken line goes on from where it stopped
-    const res = await raw('models/pack.dat' + (window.VER || ''), n ? { headers: { Range: `bytes=${n}-` } } : {}); if (!res.ok) throw new Error('models ' + res.status); if (n && res.status !== 206) n = 0;
-    const rd = res.body?.getReader(); if (rd) for (;;) { const { done, value } = await rd.read(); if (done) break; if (n + value.length <= PACK) all.set(value, n); n += value.length; k = 0; onP?.(Math.min(1, n / PACK)); } else { all.set(new Uint8Array(await res.arrayBuffer()).subarray(0, PACK - n), n); n = PACK; }
-    if (n < PACK) throw new Error('short'); } catch (e) { if (k > 6) throw e; await pause(k); }
+  const all = new Uint8Array(PACK);
+  let n = 0, failures = 0;
+  while (n < PACK) {
+    const before = n;
+    try {
+      const response = await raw('models/pack.dat' + (window.VER || ''), n ? {headers:{Range:'bytes='+n+'-'}} : {});
+      if (!response.ok) throw new Error('models ' + response.status);
+      if (response.status !== 206) n = 0;
+      else if (!response.headers.get('Content-Range')?.startsWith('bytes '+n+'-')) throw new Error('invalid model range');
+      const append = chunk => {
+        if (chunk.length > PACK-n) throw new Error('unexpected model pack size');
+        all.set(chunk,n);
+        n += chunk.length;
+        onP?.(n/PACK);
+      };
+      const reader = response.body?.getReader();
+      if (reader) {
+        try {
+          for (;;) {
+            const {done,value} = await reader.read();
+            if (done) break;
+            append(value);
+          }
+        } finally { reader.releaseLock(); }
+      } else append(new Uint8Array(await response.arrayBuffer()));
+      if (n < PACK) throw new Error('short model pack');
+    } catch (error) {
+      if (n === PACK) throw error;
+      // A server ignoring Range can return the same truncated prefix repeatedly.
+      // Reset the retry budget only if this attempt actually advanced the download.
+      if (n > before) failures = 0;
+      if (failures >= 6) throw error;
+      onP?.(n/PACK,true);
+      await pause(failures++);
+    }
+  }
   const hl = new DataView(all.buffer).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(all.subarray(4, 4 + hl))), base = 4 + hl, out = {}; await Promise.all(Object.entries(head).map(async ([k, [len, off, z, seg]]) => { out[k] = unpack(new Uint8Array(await new Response(new Blob([all.subarray(base + off, base + off + z)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), len, seg); })); return k => out[k];
 })();
 
