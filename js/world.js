@@ -418,6 +418,62 @@ export function buildWorld(scene, renderer, kit, onStep) {
       prop('boardA', X - 11, Z - 5.4, .12); for (const s of [-1, 1]) solid(X - 11 + s * 2.6, Z - 5.4 - s * .3, .4, .4, 5); BOARDS.push({ draw: timetable, sw: 5.2, sign: [X - 11 + .022, 2.82 + .15, Z - 5.21, 1, .12] }); light(X - 11, 3.6, Z - 4.9, [1, .7, .3], 1.5, 0, 0); for (const o of [8.6, 9.8, 11]) { prop('ticketM', X + o, Z - 7.4); solid(X + o, Z - 7.4, 1.05, .7, 2); light(X + o, 1.6, Z - 6.9, [.6, .85, 1], .7, 0, 0); }
       prop('boothA', X + 15, Z - 6.4); solid(X + 15, Z - 6.4, 1.1, 1.1, 2.6); light(X + 15, 2.6, Z - 5.7, [1, .9, .7], 1, 3, 0); prop('roundA', X - 6, Z + 5.2); solid(X - 6, Z + 5.2, 7, 5, .65, .15); solid(X - 6, Z + 5.2, 5, 7, .65, .15); solid(X - 6, Z + 5.2, .5, .5, 6); light(X - 6, 5.3, Z + 5.2, [1, .9, .65], 1.6, 0, 0);
       for (const [k, x, z, r] of [['caseA', -2.2, -3.2, .3], ['caseB', -3, -2.9, -.5], ['caseB', 20.2, -7.2, 1], ['umbA', 21.4, -7.3, 0], ['caseA', -9.2, 20.2, .2]]) prop(k, X + x, Z + z, r, z > 15 ? 1.05 : .15); for (let i = 0; i < 6; i++) { prop('bikeA', X - 22 + i * .85, Z - 5.6, .15 + (i % 3) * .06); } prop('catB', X - 8.7, Z + 6.6, 1, .72);
+      // Two walkable roofs over the ticket machines. Their height changes are
+      // below the 4.5 m damage threshold. The central bay is open to pedestrians.
+      function ticketRoof(back,front,top,wide) {
+        const slate=hex(0x354664), blue=hex(0x547996), wood=hex(0x813e30), brass=hex(0xffba52);
+        const x=X+9.6, middle=Z+(front+back)/2, depth=front-back;
+        g.box(x,top-.25,middle,wide,.25,depth,{c:slate,l:L.tile,us:2.3});
+        solid(x,middle,wide,depth,.25,top-.25);
+        for(let i=-6;i<=6;i++) g.box(x+i*(wide-.18)/12,top-.025,middle,.075,.052,depth,{c:blue,ink:false});
+        for(const side of [-1,1]) {
+          const px=x+side*(wide/2-.32), pz=Z+front-.58;
+          g.box(px,.15,pz,.19,top-.4,.19,{c:wood,l:L.wood});
+          solid(px,pz,.19,.19,top-.4,.15);
+          g.box(px,.15,pz,.28,.38,.28,{c:slate});
+          g.box(px,top-.53,pz,.28,.1,.28,{c:brass});
+          g.beam([px,top-.98,pz],[px-side*.73,top-.28,pz],.11,wood);
+          g.beam([px,top-.98,pz],[px,top-.28,pz-.85],.11,wood);
+          g.box(px,top-.38,middle,.14,.15,depth,{c:wood});
+        }
+        g.box(x,top-.38,Z+front-.045,wide,.18,.13,{c:wood});
+        g.box(x,top-.18,Z+front+.025,wide,.055,.075,{c:brass,ink:false});
+        for(const side of [-1,1]) {
+          const xx=x+side*1.45;
+          g.box(xx,top-.52,Z+front-.72,.25,.13,.25,{c:brass,k:3});
+        }
+        // Painted chevrons show the way down without a floating waypoint.
+        for(const side of [-1,1]) g.beam([x+side*.45,top+.048,Z+front-1.02],
+          [x,top+.048,Z+front-.69],.065,brass);
+      }
+      ticketRoof(-7.9,-2.55,8.05,4.45);
+      ticketRoof(-2.55,2.85,4.1,4.3);
+      // Match the existing 12 m collision plane along the front of the sloped roof.
+      // Leave the western climb and the eastern descent unobstructed.
+      {
+        const cedar=hex(0x85442c), slate=hex(0x283c55), gold=hex(0xf7ba52);
+        const a=X-18.6, b=X+11.85, middle=(a+b)/2, width=b-a;
+        g.box(middle,11.78,Z-10.3,width,.22,4.8,{c:hex(0xd59b65),l:L.wood,us:3.4});
+        g.box(middle,11.62,Z-7.95,width,.23,.14,{c:slate});
+        g.box(middle,11.72,Z-7.87,width,.046,.044,{c:gold,ink:false});
+        for(let i=0;i<=10;i++){
+          const x=a+.17+i*(width-.34)/10;
+          g.box(x,9.74,Z-8.53,.16,2.05,.17,{c:cedar});
+          g.beam([x,10.95,Z-8.53],[x,11.72,Z-7.97],.115,cedar);
+        }
+        // Painted trim on the deck and two open gates at the ends of the walk.
+        for(const dz of [-8.14,-12.35])g.box(middle,12.006,Z+dz,width,.008,.064,{c:gold,ink:false});
+        for(const x of [X-16,X+9.6])for(const s of [-1,1]){
+          const tx=x+s*1.83;
+          g.box(tx,12,Z-8.27,.14,1.08,.14,{c:slate});
+          g.box(tx,13.08,Z-8.27,.22,.1,.22,{c:gold});
+          solid(tx,Z-8.27,.14,.14,1.18,12);
+        }
+        for(let i=0;i<6;i++) {
+          const x=X-11.5+3.45*i;
+          for(const s of [-1,1]) g.beam([x,12.03,Z-11+s*.37],[x+.31,12.03,Z-11],.05,gold);
+        }
+      }
       // Station portico. Sweep the raised corners back into the brick facade.
       {
         const slate=hex(0x30435b), ridge=hex(0x57758a), brass=hex(0xf4b958), red=hex(0xa53a27);

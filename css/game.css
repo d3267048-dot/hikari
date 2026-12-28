@@ -187,3 +187,38 @@ body:not(.touch) #hud.travelling :is(#tools,#pow):not(:focus-within){visibility:
   #hud :is(#stat,#mate,#quest span,#tools,#pow){transition:opacity .14s ease-out}
   #hud.travelling :is(#stat,#mate,#quest span,#tools,#pow){transition:opacity .32s ease-in,visibility 0s linear .32s}
 }
+
+#hud.roofRace :is(#quest,#mark){visibility:hidden}
+#job.rooftop{
+  width:min(290px,94vw);grid-template-columns:1fr auto;gap:4px 10px;
+  background:#191728ee;color:#fff6e0;border:2px solid #39263e;border-radius:6px;
+  padding:10px 13px;box-shadow:inset 4px 0 #ffc447,0 3px 0 #120c1c55;
+  font-variant-numeric:tabular-nums
+}
+#job.rooftop b{color:#ffd464}
+#job.rooftop button{background:#41364f;border:1px solid #76637d;min-height:36px}
+#job.rooftop small{grid-column:1/-1;font:700 13px/1.15 Rubik;color:#a9e7ff}
+#job.rooftop small[data-pace="ahead"]{color:#6af0ab}
+#job.rooftop small[data-pace="behind"]{color:#ffac8a}
+#job .splits{display:flex;grid-column:1/-1;gap:4px;margin:3px 0}
+#job .splits i{flex:1;height:5px;transform:skew(-20deg);background:#5c526b}
+#job .splits i:first-child,#job .splits i.passed+i{background:#ffc447}
+#job .splits i.passed,#job .splits i.passed+i.passed{background:#68e6b1}
+@media(max-width:930px){
+  #hud.roofRace #clock{visibility:hidden}
+  #job.rooftop{top:calc(9px + var(--t));width:min(244px,40vw);left:54%;padding:7px 10px;font-size:12px}
+  #job.rooftop b{font-size:13px}
+  #job.rooftop button{padding:5px}
+}
+@media(max-width:760px){
+  #hud.roofRace :is(#stat,#mate,#mapw){visibility:hidden}
+  #job.rooftop{left:50%;width:min(300px,94vw)}
+}
+
+body:has(#hud.roofRace) #fps{top:calc(12px + var(--t));left:calc(12px + var(--s));transform:none}
+@media(min-width:761px){
+  body:has(#hud.roofRace) #fps{top:auto;bottom:calc(96px + var(--b))}
+}
+@media(max-width:460px){
+  body:has(#hud.roofRace) #fps{top:calc(108px + var(--t))}
+}
