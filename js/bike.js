@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp, dist2, unseen } from './util.js';
 import { carMaterial } from './gfx.js';
+import { BST, beast } from './mount.js';
 import { painted } from './props.js';
 import { collide, groundAt } from './world.js';
 
@@ -28,7 +29,7 @@ export class Bikes {
     this.Q = new THREE.Quaternion(); this.X = new THREE.Vector3(); this.B = new THREE.Matrix4(); this.F = new THREE.Matrix4(); this.T = new THREE.Matrix4(); this.S = new THREE.Matrix4(); this.E = new THREE.Euler(0, 0, 0, 'YXZ');
   }
   // the bicycle becomes a thing of its own, wherever it stands or lies now
-  take(i) { if (i >= MOT) return this.motos[i - MOT]; let b = this.on.get(i); if (b) return b; const s = this.street.all[i], f = this.street.f.find(q => q.b === s), e = s.o.m.elements; b = { i, x: f ? f.x : s.x, z: f ? f.z : s.z, y: e[13], r: Math.atan2(e[0], e[2]), v: 0, st: 0, w: 0, lean: 0, roll: 0, crank: 0, lie: f ? 1 : 0, vx: 0, vz: 0, user: null }; this.street.claim(i); this.on.set(i, b); if (this.on.size > MAX) for (const [k, q] of this.on) if (!q.user) { this.on.delete(k); this.street.raise(k); break; } return b; }
+  take(i) { if (i >= BST) return beast(i); if (i >= MOT) return this.motos[i - MOT]; let b = this.on.get(i); if (b) return b; const s = this.street.all[i], f = this.street.f.find(q => q.b === s), e = s.o.m.elements; b = { i, x: f ? f.x : s.x, z: f ? f.z : s.z, y: e[13], r: Math.atan2(e[0], e[2]), v: 0, st: 0, w: 0, lean: 0, roll: 0, crank: 0, lie: f ? 1 : 0, vx: 0, vz: 0, user: null }; this.street.claim(i); this.on.set(i, b); if (this.on.size > MAX) for (const [k, q] of this.on) if (!q.user) { this.on.delete(k); this.street.raise(k); break; } return b; }
   drop(i) { this.on.delete(i); }
   // nearest one to get on: [index, distance]
   near(x, z) { let r = null, d = 1.9; for (const s of this.street.bikes) { const b = this.on.get(s.i); if (b ? b.user : false) continue; const f = !b && s.o.dead && this.street.f.find(q => q.b === s), q = dist2(b ? b.x : f ? f.x : s.x, b ? b.z : f ? f.z : s.z, x, z); if (q < d && (b || f || !s.o.dead)) { d = q; r = [s.i, q]; } } for (const b of this.motos) { const q = dist2(b.x, b.z, x, z); if (!b.user && q < d) { d = q; r = [b.i, q, b.mo.n]; } } return r; }

@@ -22,7 +22,7 @@ export class Intro {
       [30.4, () => this.fly(0)], [35.3, () => this.fly(1)], [39.8, () => { this.fly(2); }], [41.0, () => { this.e.classList.add('name'); X.snd.sfx('quest'); }], [45.2, () => this.end()]];
     this.k = e => { if (['Escape', 'Enter', 'Space', 'KeyX'].includes(e.code)) { e.preventDefault(); this.end(); } }; addEventListener('keydown', this.k); this.b = this.e.querySelector('button'); this.b.onclick = () => this.end(); this.dark = .1;
   }
-  text(w, s = '') { const { NAME, COLOR } = this.X, p = this.e.querySelector('p'); p.hidden = !s; p.classList.toggle('big', w === ''); p.innerHTML = ''; if (w) { const b = document.createElement('b'); b.textContent = NAME[w]; b.style.color = COLOR[w]; p.append(b); } p.append(s); this.who = w; if (s && w) this.X.snd.sfx('talk'); }
+  text(w, s = '') { const { NAME, COLOR } = this.X, p = this.e.querySelector('p'); p.hidden = !s; p.classList.toggle('big', w === ''); p.innerHTML = ''; if (w) { const b = document.createElement('b'); b.textContent = NAME[w]; b.style.color = COLOR[w]; p.append(b); } p.append(s); this.who = w; if (s && w && !this.X.snd.speak(w, s)) this.X.snd.sfx('talk'); }
   shot(p, l, f) { this.p.set(p[0], p[1] + Y, p[2]); this.l.set(l[0], l[1] + Y, l[2]); this.f = f; this.st = 0; this.air = null; }
   fly(i) { this.air = FL[i]; this.st = 0; this.dark = .25; this.red = 0; for (const a of [this.d, this.v, this.car, this.tube]) (a.g || a).visible = false; }
   update(dt, cam, dyn) {

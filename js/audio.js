@@ -1,5 +1,5 @@
 // All sound is synthesised, no files to download.
-import { tickMusic, shout as voice } from './music.js';
+import { tickMusic, shout as voice } from './music.js'; import { speak as tell, hush as quiet, talking } from './voice.js'; export { load as loadVoice, setVoices } from './voice.js';
 let ac, master, music, noiseB, eng, on = true; const N = m => 440 * 2 ** ((m - 69) / 12);
 export function initAudio() { if (ac) { ac.resume(); return; } try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; } master = ac.createGain(); master.gain.value = on ? .55 : 0; const cp = ac.createDynamicsCompressor(); master.connect(cp); cp.connect(ac.destination); music = ac.createGain(); music.gain.value = .5; music.connect(master); const d = ac.createDelay(1), f = ac.createGain(); d.delayTime.value = .38; f.gain.value = .36; music.connect(d); d.connect(f); f.connect(d); f.connect(master); noiseB = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const a = noiseB.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; eng = { o: ac.createOscillator(), g: ac.createGain(), f: ac.createBiquadFilter() }; eng.o.type = 'sawtooth'; eng.f.type = 'lowpass'; eng.f.frequency.value = 300; eng.g.gain.value = 0; eng.o.connect(eng.f); eng.f.connect(eng.g); eng.g.connect(master); eng.o.start(); }
 export function setSound(v) { on = v; if (master) master.gain.value = v ? .55 : 0; }
@@ -22,4 +22,6 @@ export function engine(v) { if (!eng) return; const t = ac.currentTime; eng.g.ga
 // want: which piece of music.js should play now
 export function musicTick(want) { if (!ac || !on || ac.state !== 'running') return; tickMusic(ac, music, want); }
 export const shout = (who, k, v = 1) => { if (ac && on && ac.state === 'running' && v > .05) voice(ac, master, who, k, v); };
+let voiceG = null; export function speak(who, text) { if (!ac || !on || ac.state !== 'running') return 0; if (!voiceG) { voiceG = ac.createGain(); voiceG.gain.value = 1.5; voiceG.connect(master); } const s = tell(ac, voiceG, who, text); if (s) { const t = ac.currentTime; music.gain.cancelScheduledValues(t); music.gain.setTargetAtTime(.20, t, .12); music.gain.setTargetAtTime(.5 * hushV, t + s + .3, .5); } return s; }
+export const hushVoice = () => quiet(); export { talking };
 let chopN = null; export function chop(v, t) { if (!ac || !on) return; if (!chopN) { if (v < .02) return; chopN = [loopN('lowpass', 210), loopN('bandpass', 900)]; } const k = v * (.45 + .55 * Math.max(0, Math.sin(t * 74))); chopN[0].gain.setTargetAtTime(k * .5, ac.currentTime, .012); chopN[1].gain.setTargetAtTime(k * .07, ac.currentTime, .012); }

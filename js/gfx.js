@@ -666,3 +666,15 @@ export function signTexture(r) {
   if (packs(r)) { const w = c.width, d = new Uint8Array(g.getImageData(0, 0, w, w).data.buffer), q = w * 4, row = new Uint8Array(q); for (let a = 0, b = w - 1; a < b; a++, b--) { row.set(d.subarray(a * q, a * q + q)); d.copyWithin(a * q, b * q, b * q + q); d.set(row, b * q); } c.width = c.height = 1; const u = { value: null }; jobs.push(packed(d, w, w, { aniso: 4 }).then(t => { u.value = t; })); return u; }
   return canvasTex(c, r);
 }
+// a plain painted surface for the things made here: tex or a colour, instanced or not, lit like the rest of the world
+const FLATV = `varying vec3 vN,vW,vC; varying vec2 vU; void main(){ vU=uv; vC=vec3(1.); vec4 w=vec4(position,1.); vec3 n=normal;
+#ifdef USE_INSTANCING
+  w=instanceMatrix*w; n=mat3(instanceMatrix)*n;
+#endif
+#ifdef USE_INSTANCING_COLOR
+  vC=instanceColor;
+#endif
+  w=modelMatrix*w; vN=normalize(mat3(modelMatrix)*n); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`;
+export function flatMaterial(tex, col = [1, 1, 1], o = {}) { // o.glow: 0..1 lights itself, o.face: shaded by facets, o.alpha: see-through
+  return std({ uniforms: { ...U, uT: { value: tex }, uCl2: { value: V3(...col) }, uGl: { value: o.glow || 0 }, uAl: { value: o.alpha ?? 1 } }, side: o.both ? THREE.DoubleSide : THREE.FrontSide, transparent: (o.alpha ?? 1) < 1 || !!o.cut, depthWrite: (o.alpha ?? 1) === 1, vertexShader: FLATV, fragmentShader: COMMON + `uniform sampler2D uT; uniform vec3 uCl2; uniform float uGl,uAl; varying vec3 vN,vW,vC; varying vec2 vU; void main(){ vec3 b=uCl2*vC; float al=uAl; ${tex ? 'vec4 t=texture(uT,vU); if(t.a<.35)discard; b*=t.rgb;' : ''} vec3 n=normalize(${o.face ? 'cross(dFdx(vW),dFdy(vW))' : 'vN'}); if(!gl_FrontFacing)n=-n; float d=dot(n,uSun),sw=shadow(vW,n),on=smoothstep(-.02,.05,d)*sw,pk=max(uSunCol.r,max(uSunCol.g,uSunCol.b))+.001; vec3 amb=mix(uGnd,uSky,n.y*.35+.65); vec3 day=b*mix(vec3(.66,.62,.80),mix(vec3(1.),uSunCol/pk,.34)*1.06,on); vec3 c=mix(day*mix(1.,.82,uRain),b*mix(amb+uSunCol*on*.6,vec3(1.),.16),smoothstep(.25,.95,uNight)); c+=b*warm(vW)*.8; ${o.dry ? '' : 'c=snow(c,n,vW,on,.6);'} c=mix(c,b*1.08,uGl); gl_FragColor=vec4(fog(c,vW),al); }` });
+}

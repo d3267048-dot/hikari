@@ -1,5 +1,5 @@
 // Anime characters built in code: lofted body, painted face, real hair strands, 14-bone skeleton, procedural animation.
-import * as THREE from 'three';
+import { gesture } from './emote.js'; import * as THREE from 'three';
 import { rng, clamp, hex, mul, TAU, lerp, damp, smooth, loadPack, coarse } from './util.js';
 import { painted } from './props.js';
 import { packs, packed, pixels } from './bc.js';
@@ -294,6 +294,7 @@ export class Actor {
     if (s.air && !this.rig?.fc) { S(7, -.75); S(8, 1.15); S(10, .22); S(11, .75); S(3, -.5, 0, .75); S(4, -.6); S(5, .25, 0, -.8); S(6, -.6); S(1, .12); k = 16; }
     if (s.sit) { S(0, -.12); S(1, .1); S(7, -1.35, .12); S(8, 1.25); S(10, -1.35, -.12); S(11, 1.25); S(3, -1.15, 0, .02); S(4, -.45); S(5, -1.15, 0, -.02); S(6, -.45); hy = -.42; if (s.lap) { S(3, -.42, 0, -.02); S(4, -.92); S(5, -.40, 0, .02); S(6, -.98); } }
     if (this.wo) { this.stow(!!s.put && (!s.act || s.fist || s.act !== 'atk')); this.wo.visible = !s.swim && s.put !== 2; } if (this.um) { S(5, -.95, 0, -.12); S(6, -1.35); }
+    if (s.em && !s.act) { const h = gesture(s.em, tm, S); hy += h; k = 13; }
     if (s.eat) { const q = Math.sin(tm * 2.6) * .5 + .5; S(5, lerp(-.62, -.98, q), .32, .02); S(6, lerp(-1.15, -1.72, q)); S(3, -.72, 0, .05); S(4, -1.05); S(1, .16 + (1 - q) * .1); S(2, .16 + (1 - q) * .12); }
     if (s.swim) { // lying: a wide breast stroke; upright: treading water
       const q = tm * (s.swim > 1 ? 6.4 : 4.4), w = Math.sin(q), f = clamp(v / 1.6), u = w * .5 + .5; k = 12; S(0, lerp(.12, 1.28, f), 0, Math.sin(q * .5) * .06); S(1, lerp(.05, -.18, f)); S(2, lerp(-.1, -.85, f)); for (const [a, e] of [[3, 1], [5, -1]]) { S(a, lerp(-.75 + w * .25, lerp(-2.95, -1.5, u), f), 0, e * lerp(.85 + w * .35, lerp(.15, 1.35, u), f)); S(a + 1, lerp(-.55, -.15 - Math.max(0, Math.cos(q)) * .9, f)); } for (const [a, e] of [[7, 1], [10, -1]]) { const p = Math.sin(q + e * lerp(1.57, .25, f)); S(a, lerp(-.5 + p * .5, -.15 - Math.max(0, -p) * .8, f), 0, e * lerp(.1, .12 + Math.max(0, -p) * .4, f)); S(a + 1, lerp(.7 - p * .4, .15 + Math.max(0, -p) * 1.3, f)); S(a + 2, .5); } }
