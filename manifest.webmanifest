@@ -1,0 +1,38 @@
+{
+ "name": "Хикари: город теней",
+ "short_name": "Хикари",
+ "description": "Аниме-игра на выживание: открытый японский город, день и ночь, игра вдвоём.",
+ "lang": "ru",
+ "start_url": "./?app=1",
+ "scope": "./",
+ "id": "./",
+ "display": "fullscreen",
+ "display_override": [
+  "fullscreen",
+  "standalone"
+ ],
+ "orientation": "landscape",
+ "background_color": "#120d1c",
+ "theme_color": "#120d1c",
+ "categories": [
+  "games"
+ ],
+ "icons": [
+  {
+   "src": "app/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "app/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "app/mask-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

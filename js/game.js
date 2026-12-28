@@ -35,6 +35,7 @@ import { Skills } from './skill.js';
 import { Jobs, markJobs } from './jobs.js';
 import { Rooms, HALLS, markHalls } from './rooms.js';
 import { Arcade } from './arcade.js';
+import { canStore, isApp, store as keepGame, install, iOS } from './app.js';
 import { Duo } from './duo.js';
 import { WEAR, dress } from './wear.js';
 
@@ -776,7 +777,13 @@ async function boot() {
   } catch (e) { console.error(e); if (!R) return blocked(); $('#load span').textContent = 'Не получилось загрузить игру. Проверь интернет и обнови страницу.'; }
 }
 function loop(t) { if (window.__dead) return; const ms = t - last; last = t; adapt(ms); const c = performance.now(); const rest = !document.hasFocus() && !window.__bench; window.__norender = rest && ++idleN % 5 !== 0; /* another window is in front: leave the graphics chip to it */ tick(Math.min(.05, ms / 1000)); cms += (performance.now() - c - cms) * .05; requestAnimationFrame(loop); } let cms = 0;
+// the game on the phone's own screen
+let kept = null; function appButton() {
+  const b = $('#bApp'), word = () => { b.textContent = TOUCH ? 'Скачать на телефон' : 'Установить игру'; }; if (!canStore) return; b.hidden = isApp(); word(); keepGame(ok => { kept = ok; const p = $('#appHow p'); p.textContent = ok && iOS && !isApp() ? 'При первом запуске с экрана нужен интернет: телефон скачает около 30 МБ. Потом игра работает без него.' : ok ? 'Игра сохранена на устройстве и откроется без интернета.' : 'Пока сохранено не всё. Открой игру ещё раз с интернетом.'; if (ok && isApp() && store.get('kept') !== 1) { store.set('kept', 1); menuMsg('Игра скачана. Теперь она работает без интернета'); } });
+  b.onclick = async () => { snd.sfx('ui'); const l = await install(); if (!l) return; const o = $('#appHow ol'); o.innerHTML = ''; for (const t of l) { const e = document.createElement('li'); e.textContent = t; o.append(e); } if (kept === null) $('#appHow p').textContent = 'Сохраняю файлы игры, около 30 МБ…'; $('#appHow').hidden = false; }; addEventListener('appinstalled', () => { b.hidden = true; });
+}
 function menu() {
+  appButton();
   addEventListener('pointerdown', () => snd.initAudio(), { once: true });
   document.querySelectorAll('#who button').forEach(b => { b.querySelector('img').src = faces[b.dataset.h]; b.onclick = () => { G.hero = b.dataset.h; document.querySelectorAll('#who button').forEach(q => q.classList.toggle('on', q === b)); snd.initAudio(); snd.sfx('ui'); }; }); slot = store.get('slot') || 1; let sv = null; const pick = n => { slot = n; store.set('slot', n); sv = store.get(slotK('save')); $('#bCont').hidden = !sv?.inv; $('#bSolo').textContent = sv?.inv ? 'Новая игра' : 'Играть'; $('#slots').innerHTML = ''; for (const i of [1, 2, 3]) { const q = store.get('save' + (i > 1 ? i : '')), b = document.createElement('button'); b.type = 'button'; b.className = i === n ? 'on' : ''; b.setAttribute('aria-pressed', i === n); b.innerHTML = `<b>${i}</b><span>${q?.inv ? `${NAME[q.hero] || ''}<small>День ${q.day}, маяков ${Object.keys(q.lit || {}).length} из 5</small>` : 'Пусто<small>Новая история</small>'}</span>`; b.onclick = () => { snd.sfx('ui'); pick(i); }; $('#slots').append(b); } }; pick(slot); const go = () => { snd.initAudio(); };
   $('#bCont').onclick = () => { go(); fresh(); skill.reset(store.get(slotK('me'))), wear = store.get(slotK('wear')) || { own: {} }; const { hero, x, z, w, ...s } = sv; s.own ??= []; s.pins ??= []; G.hero = hero; apply(s); begin(true); P.x = x; P.z = z; P.y = groundAt(x, z, 3); P.w = w; M.x = x + 1; M.z = z + 1; petHome(); }; $('#bSolo').onclick = () => { go(); fresh(); skill.reset(), wear = { own: {} }; if (window.__manual && !window.__intro) return begin(true); playIntro(() => begin(true)); };
