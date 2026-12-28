@@ -1,6 +1,6 @@
 // The big moment of a special move: a slanted window with the hero's face, speed lines and a brushed title. Drawn on its own canvas over the game.
 import { clamp, lerp, smooth, TAU } from './util.js';
-const KAN = { 'Удар восхода': '旭日', 'Крест рассвета': '十字', 'Вихрь двоих': '双嵐', 'Тысяча лучей': '千光', 'Тысяча искр': '千火', 'Абсолютный контроль': '時止', 'Огненный кураж': '炎心', 'Пробуждение Хикари': '光覚醒', 'Пробуждение пламени': '炎覚醒', 'Решающий удар': '決着' }, TONE = { demid: ['#0d1c46', '#2f6fd8', '#ffe27a', '#bfe4ff'], david: ['#3a0a12', '#d8382a', '#ffc04a', '#ffe0b8'] };
+const KAN = { 'Удар восхода': '旭日', 'Крест рассвета': '十字', 'Вихрь двоих': '双嵐', 'Тысяча лучей': '千光', 'Тысяча искр': '千火', 'Абсолютный контроль': '時止', 'Огненный кураж': '炎心', 'Пробуждение Хикари': '光覚醒', 'Пробуждение пламени': '炎覚醒', 'Решающий удар': '決着', 'Дракон Хикари': '光龍', 'Огненный дракон': '炎龍' }, TONE = { demid: ['#0d1c46', '#2f6fd8', '#ffe27a', '#bfe4ff'], david: ['#3a0a12', '#d8382a', '#ffc04a', '#ffe0b8'] };
 export class Cut {
   constructor(still) { this.c = document.querySelector('#cutc'); this.g = this.c.getContext('2d'); this.t = 9; this.L = 0; this.seen = {}; this.still = still; this.f = {}; }
   // pics: { demid: [face picture, eyes centre x, y, face width] in shares of the picture }

@@ -31,6 +31,7 @@ export const PLACE = {
   sever: { n: 'Северный хутор', x: -22, z: -540, r: 28, y: 2.2, f: 30, see: 48, ic: '🚜', ham: 1 },
   fuel: { n: 'Заправка «Кицунэ»', x: 178, z: -432, r: 17, y: 1.2, f: 26, see: 34, ic: '⛽', ham: 1 },
   farm: { n: 'Рисовые поля', x: -720, z: 300, r: 46, y: 1.1, f: 40, see: 66, ic: '🌾' },
+  yukik: { n: 'Юкикагэ', x: -430, z: -890, r: 66, y: 33, f: 58, see: 96, ic: '❄️' },
 };
 const L = PLACE.lake, F = PLACE.falls; export const FALL = { x: -884, z: -666, y: 33, w: 7, nx: 0, nz: 1 }; // lip of the waterfall and the way the water leaves it
 
@@ -48,7 +49,8 @@ export const ROADS = [ // w: half width. The first ones are done first, later on
   { w: 3.8, p: [[205, -446], [228, -456], [262, -460], [300, -460], [340, -460], [374, -461], [394, -470], [402, -482]] },
   // more ways out of town
   { w: 4.4, main: 1, p: [[-40, -362], [-40, -400], [-40, -450], [-50, -500], [-68, -550], [-90, -600]] }, { w: 4.4, main: 1, p: [[-200, -362], [-200, -420], [-204, -500], [-200, -560], [-190, -622]] }, { w: 4.4, main: 1, p: [[-362, -200], [-396, -200], [-424, -212], [-440, -232]] }, { w: 4.4, main: 1, p: [[-362, 40], [-400, 40], [-446, 40]] },
-  { w: 4.4, main: 1, tun: 1, p: [[-446, 40], [-472, 22], [-502, -6], [-528, -34], [-539, -62], [-540, -80], [-540, -122], [-540, -164], [-540, -186], [-538, -222], [-528, -260], [-520, -290]] }];
+  { w: 4.4, main: 1, tun: 1, p: [[-446, 40], [-472, 22], [-502, -6], [-528, -34], [-539, -62], [-540, -80], [-540, -122], [-540, -164], [-540, -186], [-538, -222], [-528, -260], [-520, -290]] },
+  { w: 3.8, p: [[-400, -668], [-410, -700], [-436, -738], [-424, -776], [-430, -812], [-430, -850], [-430, -882]] }]; // up to Yukikage
 // the road tunnel under the hill: x of its middle, ends, floor at both ends. The ground is cut open there and CAP keeps the hill above it
 export const TUN = { x: -540, z0: -165, z1: -78, y0: 3.4, y1: 5.4, w: 5 }, CAP = { i0: 0, i1: 0, j0: 0, j1: 0, h: null };
 export const capAt = (x, z) => { const fx = (x - O) / C, fz = (z - O) / C, i = Math.floor(fx), j = Math.floor(fz); if (!CAP.h || i < CAP.i0 || j < CAP.j0 || i >= CAP.i1 || j >= CAP.j1) return -99; const W = CAP.i1 - CAP.i0 + 1, k = (j - CAP.j0) * W + i - CAP.i0, u = fx - i, v = fz - j, h = CAP.h; return lerp(lerp(h[k], h[k + 1], u), lerp(h[k + W], h[k + W + 1], u), v); };

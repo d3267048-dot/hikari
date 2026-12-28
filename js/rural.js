@@ -26,7 +26,7 @@ function roads(G) {
       vec3 c=vec3(.60,.51,.40)*(.88+.22*mid)*(.94+.12*texture(uNoise,vec2(vR.x*.35,vR.y*.02)).r); c*=1.-.09*smoothstep(.5,.0,abs(e-w*.48)-.25); /* worn tracks */ vec2 pc=vec2(floor(vR.y/9.),step(0.,vR.x)); float ph=h12(pc+3.1); c=mix(c,c*.80,step(.86,ph)*step(abs(fract(vR.y/9.)-.5),.31)*step(abs(e-w*.5),w*.36));
       float cr=texture(uNoise,vW.xz*.09+.4).r; c*=1.-.15*(1.-smoothstep(.0,.009+fwidth(cr),abs(cr-.5)))*(1.-smoothstep(16.,46.,ds))*step(.48,mid);
       float ln=smoothstep(6.,9.,vR.w),wear=smoothstep(.30,.44,sm); c=mix(c,vec3(.93,.91,.86),(1.-smoothstep(.075,.075+fx,abs(e-(w-.34))))*wear*ln*.9); c=mix(c,vec3(.97,.93,.84),(1.-smoothstep(.07,.07+fx,e))*(1.-smoothstep(.25-fy*.2,.25+fy*.2,abs(fract(vR.y/7.)-.5)))*wear*ln*.92);
-      ${LIT} float dusk=max(uRain,uNight*.6); if(dusk>.01){ vec3 vd=normalize(cameraPosition-vW); float fr=pow(1.-max(vd.y,0.),2.5),pud=smoothstep(.40,.56,texture(uNoise,vW.xz*vec2(.05,.03)).r); c=mix(c*(1.-.25*dusk),mix(uFog,uTop,.35),dusk*(.10+.5*pud)*(.14+fr)); } gl_FragColor=vec4(fog(c,vW),1.); }` })); m.frustumCulled = false; m.renderOrder = -1.9; G.add(m); return m;
+      ${LIT} float dusk=max(uRain,uNight*.6); if(dusk>.01){ vec3 vd=normalize(cameraPosition-vW); float fr=pow(1.-max(vd.y,0.),2.5),pud=smoothstep(.40,.56,texture(uNoise,vW.xz*vec2(.05,.03)).r); c=mix(c*(1.-.25*dusk),mix(uFog,uTop,.35),dusk*(.10+.5*pud)*(.14+fr)); } c=snow(c,n,vW,lit,.30+.5*smoothstep(.30,.05,abs(e-w*.48)-.55*step(.5,mid))); gl_FragColor=vec4(fog(c,vW),1.); }` })); m.frustumCulled = false; m.renderOrder = -1.9; G.add(m); return m;
 }
 
 // ---------- fields: a bed of earth and rows of plants, whole squares of land in one draw ----------
@@ -42,7 +42,7 @@ export function beds(list) { // geometry of these fields
 }
 function fields(G) {
   const mat = std({ uniforms: U, side: THREE.DoubleSide, vertexShader: `attribute vec4 aC; varying vec4 vC; varying vec3 vW,vN; uniform float uTime; void main(){ vC=aC; vN=normal; vec3 p=position; float s=aC.a<.9?aC.a*4.:0.; p.x+=sin(uTime*1.5+p.x*.35+p.z*.22)*.06*s; vW=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
-    fragmentShader: COMMON + `uniform vec3 uTop; varying vec4 vC; varying vec3 vW,vN; void main(){ vec3 n=normalize(vN); float a=texture(uNoise,vW.xz*.31).r,b=texture(uNoise,vW.xz*vec2(1.3,.9)+vW.y*.7).r; vec3 c=vC.rgb*(.84+.32*smoothstep(.42,.50,b))*(.92+.16*a); ${LIT} if(vC.a>.95){ vec3 d=normalize(vW-cameraPosition); float r=texture(uNoise,vW.xz*.08+uTime*.006).r; c=mix(c,mix(uFog,uTop,.4)*(.92+.2*smoothstep(.52,.56,r)),.35+.5*pow(1.-max(-d.y,0.),3.)); } gl_FragColor=vec4(fog(c,vW),1.); }` });
+    fragmentShader: COMMON + `uniform vec3 uTop; varying vec4 vC; varying vec3 vW,vN; void main(){ vec3 n=normalize(vN); float a=texture(uNoise,vW.xz*.31).r,b=texture(uNoise,vW.xz*vec2(1.3,.9)+vW.y*.7).r; vec3 c=vC.rgb*(.84+.32*smoothstep(.42,.50,b))*(.92+.16*a); ${LIT} if(vC.a>.95){ vec3 d=normalize(vW-cameraPosition); float r=texture(uNoise,vW.xz*.08+uTime*.006).r; c=mix(c,mix(uFog,uTop,.4)*(.92+.2*smoothstep(.52,.56,r)),.35+.5*pow(1.-max(-d.y,0.),3.)); } c=snow(c,normalize(n+vec3(0.,.4,0.)),vW,lit,.9); gl_FragColor=vec4(fog(c,vW),1.); }` });
   const by = new Map(); for (const f of FIELDS) { const k = [Math.floor(f.x / 150), Math.floor(f.z / 150)].join(); (by.get(k) || by.set(k, []).get(k)).push(f); }
   return [...by.values()].map(l => { const m = new THREE.Mesh(beds(l), mat); m.matrixAutoUpdate = false; m.frustumCulled = false; m.renderOrder = -1.8; G.add(m); return m; });
 }

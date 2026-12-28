@@ -4,14 +4,15 @@ import { clamp, lerp, damp, dist2, angDiff, dampAng, rng } from './util.js';
 import { ROUTES } from './routes.js';
 import { P as PITCH } from './world.js';
 import { SITES } from './places.js';
+import { Duel } from './duel.js';
 
 const at = i => (i - 4.5) * PITCH, LAPS = [[[5, 7], [7, 7], [7, 5], [5, 5], [5, 4], [3, 4], [3, 7], [5, 7]], [[7, 4], [9, 4], [9, 2], [7, 2], [5, 2], [5, 0], [8, 0], [8, 4], [7, 4]]];
-const ICON = { thief: ['🦝', '#6a4a9a'], roof: ['🏃', '#2f8a7a'], drive: ['🏁', '#c2402f'], food: ['🍜', '#d9822b'], arena: ['⚔️', '#8a2f4a'] };
+const ICON = { thief: ['🦝', '#6a4a9a'], roof: ['🏃', '#2f8a7a'], drive: ['🏁', '#c2402f'], food: ['🍜', '#d9822b'], arena: ['⚔️', '#8a2f4a'], duel: ['🥋', '#c23a5a'] };
 export const JOBS = [
   { k: 'thief', n: 'Погоня: вор с рынка', way: 0, pay: 45 }, { k: 'roof', n: 'Гонка: крыши над каналом', way: 1, pay: 30, gold: 20 }, { k: 'thief', n: 'Погоня: вор в капюшоне', way: 2, pay: 55 },
   { k: 'roof', n: 'Гонка: через железную дорогу', way: 3, pay: 25, gold: 18 }, { k: 'thief', n: 'Погоня: последний прыжок', way: 4, pay: 50 }, { k: 'roof', n: 'Гонка: лестница в небо', way: 5, pay: 25, gold: 13 },
   { k: 'drive', n: 'Гонка: кольцо Гаража 88', lap: 0, x: 48, z: 191, pay: 60 }, { k: 'drive', n: 'Гонка: восточный круг', lap: 1, x: 209, z: -49, pay: 70 },
-  { k: 'food', n: 'Доставка: лапша Умэ', x: 13, z: -151, pay: 9 }, { k: 'food', n: 'Доставка: чай и лёд', x: -308, z: 47, pay: 9 }, { k: 'arena', n: 'Арена старого парка', x: -80, z: 232, pay: 40 }];
+  { k: 'food', n: 'Доставка: лапша Умэ', x: 13, z: -151, pay: 9 }, { k: 'food', n: 'Доставка: чай и лёд', x: -308, z: 47, pay: 9 }, { k: 'arena', n: 'Арена старого парка', x: -80, z: 232, pay: 40 }, { k: 'duel', n: 'Дуэль: Демид против Давида', x: -154, z: -162, pay: 35 }];
 JOBS.forEach((j, i) => { j.id = i; const w = ROUTES[j.way]; if (w) [j.x, j.y, j.z] = w[0]; });
 export const markJobs = () => { for (const j of JOBS) SITES.push({ n: j.n, x: j.x, z: j.z, ic: ICON[j.k][0], c: ICON[j.k][1], k: 'job', y: j.y }); };
 const WAVES = [['kage', 'kage', 'kage'], ['runner', 'runner', 'kage', 'kage'], ['guard', 'kage', 'spit', 'kage'], ['mirror', 'runner', 'runner', 'spit'], ['brute', 'guard', 'kage', 'runner']];
@@ -28,7 +29,7 @@ export class Jobs {
     const mk = (g, o) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: o, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, })); m.visible = false; m.renderOrder = 40; scene.add(m); return m; };
     this.ring = [mk(new THREE.TorusGeometry(1, .085, 8, 44), .96), mk(new THREE.TorusGeometry(1, .05, 6, 40), .5)]; const c = new THREE.CylinderGeometry(1, 1, 1, 40, 1, true); c.translate(0, .5, 0); { const p = c.attributes.position, k = new Float32Array(p.count * 4); for (let i = 0; i < p.count; i++) k.set([1, 1, 1, p.getY(i) > .5 ? 0 : 1], i * 4); c.setAttribute('color', new THREE.BufferAttribute(k, 4)); } /* light that fades upwards */ this.beam = mk(c, .62); this.post = mk(c, .62); this.beam.material.vertexColors = this.post.material.vertexColors = true; this.foot = mk(new THREE.RingGeometry(.80, 1, 44), .9); this.foot.rotation.x = -Math.PI / 2; { const d = new THREE.Mesh(new THREE.CircleGeometry(.92, 36), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, .82, .3), transparent: true, opacity: .2, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })); d.renderOrder = 39; this.ring[0].add(d); }
     this.el = X.EL('<b></b><span></span><button type="button">Бросить</button>'); this.el.id = 'job'; this.el.hidden = true; X.$('#hud').append(this.el); this.el.lastChild.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); this.end('Ты бросил дело'); };
-    this.mark = X.EL('<i></i><span></span>', 'pinm'); this.mark.style.setProperty('--c', '#ffb52e'); this.mark.hidden = true; X.$('#hud').append(this.mark); this.thief = null;
+    this.mark = X.EL('<i></i><span></span>', 'pinm'); this.mark.style.setProperty('--c', '#ffb52e'); this.mark.hidden = true; X.$('#hud').append(this.mark); this.thief = null; this.duel = new Duel(scene, { ...X, hud: (a, b) => this.hud(a, b) });
   }
   get busy() { return !!this.j; }
   clear(m, r) { const c = this.X.cam.position; return Math.hypot(c.x - m.position.x, c.z - m.position.z) > r; } // the lens never sits inside the light
@@ -37,22 +38,24 @@ export class Jobs {
   ask(j) { const b = this.best[j.id]; return j.n + (b ? `. Рекорд ${b.toFixed(1)} с` : ''); }
   start(id, far) { // far: the friend started it
     const { X } = this, { P, M, G } = X.who(), j = JOBS[id]; if (this.j || !j) return; if (j.k === 'arena' && !X.host()) return X.toast('Арену открывает тот, кто создал комнату'); if (far && dist2(P.x, P.z, j.x, j.z) > 45) { X.toast('Друг начал: ' + j.n); return; }
+    if (j.k === 'duel') { if (!M || M.down || dist2(M.x, M.z, j.x, j.z) > (M.ai ? 1e9 : 45)) return X.toast('Для дуэли нужен друг рядом', 2600); if (P.car >= 0 || P.bike) return; }
     if (!far) X.net.send({ t: 'job', id }); this.j = j; this.t = -3; this.i = 0; this.n = 0; this.cry = 0; this.said = 0; this.foe = null; this.mate = null; X.snd.sfx('gong', .5); X.chapter(j.n); const m = M?.ai && !M.down && dist2(M.x, M.z, P.x, P.z) < 30;
     if (j.way !== undefined) { this.way = new Way(ROUTES[j.way]); this.pts = this.way.p.filter((q, i, a) => i && (i === a.length - 1 || q[3] || i % 2 === 0)); this.s = 0; }
     if (j.k === 'thief') { this.s = Math.min(9, this.way.len * .15); this.thief = this.foe = new X.Actor('ped18'); this.scene.add(this.foe.g); this.act = ''; X.say([[P.kind, 'Эй! Сумку на место!'], ['radio', 'Вор: Сначала догони!']]); }
     if (j.k === 'roof' && m) { this.mate = M; this.ms = 0; X.say([['david', 'Кто последний, тот платит за рамен!'], ['demid', 'Готовь монеты.']].map(([w, s]) => [w === 'david' ? M.kind : P.kind, s])); }
     if (j.k === 'drive') this.grid(far);
     if (j.k === 'food') { const r = rng(G.day * 31 + id * 7 + (G.looted['job' + id] || 0)), L = X.SHOPS.filter(s => { const d = dist2(s.x, s.z, j.x, j.z); return d > 45 && d < 330 && Math.abs(s.x) < 360 && Math.abs(s.z) < 360; }); this.pts = []; let q = j; while (this.pts.length < 4 && L.length) { L.sort((a, b) => dist2(a.x, a.z, q.x, q.z) - dist2(b.x, b.z, q.x, q.z)); q = L.splice(Math.min(L.length - 1, r.int(0, 2)), 1)[0]; const f = [Math.sin(q.r || 0) * 1.6, Math.cos(q.r || 0) * 1.6]; this.pts.push([q.x + f[0], q.y, q.z + f[1], 0, q.n]); } this.left = this.time(j, this.pts[0]); X.say([['ume', 'Всё горячее! Неси, пока не остыло.']]); }
+    if (j.k === 'duel') { this.duel.begin(j, far); X.say(M.ai ? [['david', 'До трёх побед. Без обид?'], ['demid', 'Без обид. И без поддавков.']] : [['radio', 'Дуэль до трёх побед. Бой честный: только руки, ноги и оружие.']]); }
     if (j.k === 'arena') { this.wave = -1; this.rest = 3; X.say([['radio', 'Старый парк. Пять волн. Победитель забирает всё.']]); }
   }
   time(a, b) { return 14 + (Math.abs(a.x - b[0]) + Math.abs(a.z - b[2])) / 7.2; }
   grid(far) { // two cars on the line: yours and the rival's
     const { X } = this, { P } = X.who(), L = LAPS[this.j.lap], a = L[0], b = L[1], x = at(a[0]), z = at(a[1]), r = Math.atan2(at(b[0]) - x, at(b[1]) - z), s = Math.sin(r), c = Math.cos(r), F = X.cars; this.pts = L.slice(1).map(q => [at(q[0]), 0, at(q[1])]);
-    const get = (side, kind, col) => { const half = F.guest ? 1 : 0, q = F.list.find(q => q.off && q.half === half) || F.list.filter(q => q.half === half && !q.drv && !q.ai && q !== this.car && dist2(q.x, q.z, P.x, P.z) > 60)[0]; if (!q) return null; F.fix(q); Object.assign(q, { off: false, kind, c: col, x: x + c * side + s * 8, z: z - s * side + c * 8, r, y: 0, gp: 0, gr: 0, vy: 0, air: 0, wet: 0, vx: 0, vz: 0, w: 0, v: 0, awake: 1, moved: 1, last: 1, used: 1, drv: null, tx: undefined, sm: 0, born: F.t }); F.settle(q, 0); return q; };
+    const get = (side, kind, col) => { const half = F.guest ? 1 : 0, q = F.list.find(q => q.off && q.half === half) || F.list.filter(q => q.half === half && !q.drv && !q.ai && q !== this.car && dist2(q.x, q.z, P.x, P.z) > 60)[0]; if (!q) return null; F.fix(q); Object.assign(q, { off: false, kind, c: col, x: x + c * side + s * 8, z: z - s * side + c * 8, r, y: 0, gp: 0, gr: 0, vy: 0, air: 0, wet: 0, vx: 0, vz: 0, w: 0, v: 0, awake: 1, moved: 1, last: 1, used: 1, drv: null, tn: undefined, tx: undefined, sm: 0, born: F.t }); F.settle(q, 0); return q; };
     this.car = null; this.car = get(far ? -5.4 : -1.8, 3, 1); if (!this.car) return this.end('Нет свободной машины. Попробуй позже'); X.seat(this.car); this.riv = far ? null : get(1.8, 3, 4); if (this.riv) { this.riv.ai = 1; this.ri = 0; this.rj = 0; this.rb = 0; } X.say([['rin', 'Правило одно: через все ворота. Поехали!']]);
   }
   end(msg, win) {
-    const { X } = this, { G } = X.who(), j = this.j; if (!j) return; this.j = null; this.el.hidden = this.mark.hidden = true; for (const m of [...this.ring, this.beam]) m.visible = false; if (this.foe) { const a = this.foe; setTimeout(() => { this.scene.remove(a.g); a.dispose(); if (this.thief === a) this.thief = null; }, win ? 2600 : 0); this.foe = null; } if (this.riv) { this.riv.ai = 0; this.riv = null; } if (this.mate) { this.mate.way = 0; this.mate = null; }
+    const { X } = this, { G } = X.who(), j = this.j; if (!j) return; this.j = null; this.el.hidden = this.mark.hidden = true; for (const m of [...this.ring, this.beam]) m.visible = false; if (this.foe) { const a = this.foe; setTimeout(() => { this.scene.remove(a.g); a.dispose(); if (this.thief === a) this.thief = null; }, win ? 2600 : 0); this.foe = null; } this.duel.stop(); if (this.riv) { this.riv.ai = 0; this.riv = null; } if (this.mate) { this.mate.way = 0; this.mate = null; }
     if (win) { const k = 'job' + j.id, again = G.looted[k] || 0, n = Math.max(4, Math.round(win / (1 + again * .8))); X.act({ a: 'pay', k, n, msg: msg + `: +${n} монет` }); X.skill.count('job', 1, 30); X.snd.sfx('quest'); X.cheer(); } else X.toast(msg, 3400);
   }
   record(t) { const j = this.j, b = this.best[j.id]; if (b && b <= t) return ''; this.best[j.id] = +t.toFixed(1); this.X.store.set('best', this.best); return b ? '. Новый рекорд!' : ''; }
@@ -60,7 +63,8 @@ export class Jobs {
   gate(m, p, nx, R, o) { m.visible = true; m.position.set(p[0], p[1] + R * (R > 3 ? .7 : 1.05), p[2]); m.rotation.set(0, nx ? Math.atan2(nx[0] - p[0], nx[2] - p[2]) : 0, 0); m.scale.setScalar(R * (1 + Math.sin(this.X.who().G.t * 5) * .03)); }
   update(dt) {
     const { X } = this, { P, M, G } = X.who(), j = this.j; { let b = null, bd = 26; if (!j && !G.fight) for (const q of JOBS) { const d = dist2(q.x, q.z, P.x, P.z); if (d < bd) { bd = d; b = q; } } this.post.visible = this.foot.visible = !!b; if (b) { b.y0 ??= b.y ?? X.groundAt(b.x, b.z, P.y + 1); this.post.position.set(b.x, b.y0, b.z); this.post.scale.set(.9, 1.7 + Math.sin(G.t * 3) * .2, .9); this.foot.position.set(b.x, b.y0 + .05, b.z); this.foot.scale.setScalar(.95 + Math.sin(G.t * 3) * .05); this.post.visible = this.clear(this.post, 1.6); } }
-    if (!j) return; const T0 = this.t; this.t += dt; if (P.down) return this.end(j.k === 'arena' ? 'Арена осталась за тенями' : 'Не вышло. Попробуй ещё раз'); if (P.home || dist2(P.x, P.z, j.x, j.z) > (j.k === 'food' || j.k === 'drive' ? 700 : 190)) return this.end('Ты ушёл слишком далеко');
+    if (!j) return; const T0 = this.t; this.t += dt; if (j.k === 'duel') { if (P.home || !M || dist2(P.x, P.z, j.x, j.z) > 60) return this.end('Дуэль прервана'); const r = this.duel.update(dt); if (r) this.end(r > 0 ? `Победа ${this.duel.w[0]} : ${this.duel.w[1]}` : `Победил ${X.NAME[M.kind]}, ${this.duel.w[1]} : ${this.duel.w[0]}. Реванш?`, r > 0 ? j.pay : 0); if (r > 0) X.skill.count('duel', 1, 25); this.mark.hidden = true; return; }
+    if (P.down) return this.end(j.k === 'arena' ? 'Арена осталась за тенями' : 'Не вышло. Попробуй ещё раз'); if (P.home || dist2(P.x, P.z, j.x, j.z) > (j.k === 'food' || j.k === 'drive' ? 700 : 190)) return this.end('Ты ушёл слишком далеко');
     if (this.t < 0) { const k = Math.ceil(-this.t); if (Math.ceil(-T0) !== k && k < 4) { X.pop(P.x, P.y + 2.3, P.z, String(k), '#ffd03a', 1.6); X.snd.sfx('ui'); } if (this.car && j.k === 'drive') { for (const c of [this.car, this.riv]) if (c) c.vx = c.vz = c.v = 0; } } else if (T0 < 0) { X.pop(P.x, P.y + 2.3, P.z, 'Вперёд!', '#ff5a3a', 1.7); X.snd.sfx('gong', .4); }
     const t = Math.max(0, this.t), go = this.t > 0; let goal = null;
     if (j.k === 'thief') {

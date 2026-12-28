@@ -7,7 +7,7 @@ import { TUN, capAt, H, N, O, C, ROAD, WET, WOOD, PINK, WATER, CITY, PLACE, FALL
 // icon, colour and name of every kind of shop
 export const TRADE = { food: ['Продукты', '#2f8f5a', '食'], arms: ['Оружейная', '#b8352e', '刀'], pharm: ['Аптека', '#2f78b8', '薬'], cafe: ['Кафе', '#c8702a', '茶'], garage: ['Автосервис', '#4a4a58', '車'], inn: ['Гостиница', '#8a4a9a', '宿'] };
 const PIC = { food: '🛒', arms: '⚔️', pharm: '💊', cafe: '🍜', garage: '🔧', inn: '🛏️' }; export const pic = t => PIC[t];
-import { rural } from './rural.js';
+import { rural } from './rural.js'; import { north } from './north.js';
 export const FISH = []; // where a rod can be cast
 export const TURF = [[81, -16, 0], [155, 218, 0], [318, 178, .3], [-250, 175, 0], [230, -176, .5], [-150, 78, .8], [69, -144, 1.57]].map(([x, z, r]) => ({ x, z, r, y: .15 })); // yards held by the street gang
 export const SHOPS = [], SITES = []; // SITES: named places for the map, also inside the city
@@ -88,7 +88,7 @@ export function furnish(ctx) {
     // the strange light over the cape
     const c = POI.cape, m = new THREE.Mesh(new THREE.PlaneGeometry(2, 1).translate(0, .5, 0), new THREE.ShaderMaterial({ uniforms: { uNight: U.uNight, uTime: U.uTime }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false, vertexShader: `varying vec2 v; void main(){ v=uv; vec3 o=modelMatrix[3].xyz; vec2 d=normalize(cameraPosition.xz-o.xz); float l=length(cameraPosition.xz-o.xz); gl_Position=projectionMatrix*viewMatrix*vec4(o+vec3(d.y,0.,-d.x)*position.x*(1.1+l*.004)+vec3(0.,position.y*230.,0.),1.); }`, fragmentShader: `uniform float uNight,uTime; varying vec2 v; void main(){ float x=abs(v.x*2.-1.); float a=(1.-smoothstep(.12,.2,x))*1.1+pow(1.-x,3.)*.45; a*=(1.-v.y*v.y)*smoothstep(.12,.5,uNight)*(.86+.14*sin(uTime*2.3)); gl_FragColor=vec4(mix(vec3(.16,.95,.88),vec3(.8,1.,.98),1.-smoothstep(.0,.12,x))*a,1.); }` })); m.position.set(c.x, c.h, c.z); m.frustumCulled = false; m.renderOrder = 62; G.add(m); }
 
-  LD.country = rural({ G, land: LD, prop, solid, props, glow, lamps, loot, POI, wire, shopAt });
+  LD.country = rural({ G, land: LD, prop, solid, props, glow, lamps, loot, POI, wire, shopAt }); north({ land: LD, put, prop, solid, props, kit, glow, lamps, loot, POI, wire, shopAt });
 
   // ---------- woods, single trees, bushes, stones ----------
   const pads = Object.values(PLACE).filter(p => p.r), free = (x, z, r) => at(ROAD, x, z) > r + 3.2 && !at(FARM, x, z) && at(WET, x, z) > 5 && !pads.some(p => Math.hypot(x - p.x, z - p.z) < p.r + 3); let n = 0; for (let z = O + 20; z < -CITY + 700; z += 7.4) for (let x = O + 20; x < 600; x += 7.4) {

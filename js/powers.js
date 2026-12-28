@@ -13,7 +13,8 @@ export const POW = [
   { k: 'rays', n: ['Тысяча лучей', 'Тысяча искр'], d: 'Лучи бьют по всем вокруг', key: '4', code: 'Digit4', e: 45, cd: 9, q: 7, i: I('M15 2h3v18h-3zM7 8h3v14H7zM23 8h3v14h-3zM3 26h27v3H3z') },
   { k: 'slow', n: ['Абсолютный контроль', 'Огненный кураж'], d: 'Время замирает, ты нет', key: '5', code: 'Digit5', e: 50, cd: 16, q: 11, i: I('M6 3h20v4l-7 9 7 9v4H6v-4l7-9-7-9z') },
   { k: 'duo', n: ['Приём вдвоём', 'Приём вдвоём'], d: 'Вы с напарником бьёте врага вместе', key: 'T', code: 'KeyT', e: 40, cd: 12, q: 0, i: I('M9 4a4 4 0 1 0 .01 0zM23 4a4 4 0 1 0 .01 0zM3 28l3-14h6l4 6 4-6h6l3 14h-5l-2-7-3 6h-6l-3-6-2 7z') },
-  { k: 'wake', n: ['Пробуждение Хикари', 'Пробуждение пламени'], d: 'Полная энергия: ты и есть свет', key: '6', code: 'Digit6', e: 100, cd: 30, q: 15, i: I('M16 1l4 9 9-4-4 9 6 3-8 3 3 9-8-5-6 6-2-8-9 1 6-7-5-6 8 1z') }
+  { k: 'wake', n: ['Пробуждение Хикари', 'Пробуждение пламени'], d: 'Полная энергия: ты и есть свет', key: '6', code: 'Digit6', e: 100, cd: 30, q: 15, i: I('M16 1l4 9 9-4-4 9 6 3-8 3 3 9-8-5-6 6-2-8-9 1 6-7-5-6 8 1z') },
+  { k: 'dragon', n: ['Дракон Хикари', 'Огненный дракон'], d: 'Тайна пятидесяти свитков: дракон кружит над врагами', key: '7', code: 'Digit7', e: 70, cd: 26, q: 0, scr: 50, i: I('M4 27c7 1 9-3 7-7-2-5 1-9 6-9l-2-5 5 3 2-4 2 5 5 1-3 3 2 4-6-1c-4-1-6 1-5 4 2 6-3 10-13 6z') }
 ];
 const INK = { demid: { a: [1, .84, .36], b: [.36, .72, 1] }, david: { a: [1, .46, .16], b: [1, .20, .24] } };
 const FX = `uniform sampler2D uNoise; uniform float uTime,uT,uS; uniform vec3 uA,uB; varying vec2 vU;`;
@@ -37,7 +38,7 @@ export class Powers {
     this.gA = { demid: [], david: [] };
   }
   hide() { for (const l of [this.bl, this.se, this.be, this.au]) for (const m of l) m.visible = false; }
-  open(p) { return this.X.G.q >= p.q; }
+  open(p) { return this.X.G.q >= p.q && (!p.scr || Object.keys(this.X.G.scr || {}).length >= p.scr); }
   name(p, kind) { return p.n[kind === 'david' ? 1 : 0]; }
   get awake() { const { P, G } = this.X; return P.wake > G.t; }
   power() { return this.awake ? 1.6 : 1; }
@@ -45,14 +46,14 @@ export class Powers {
   // a silhouette of light left behind in the same pose
   ghost(f, life = .42) { const l = this.gA[f.kind] ??= [], G = this.X.G; let o = l.find(q => q.t >= q.L); if (!o) { if (l.length >= 4) return; o = { a: new Actor(f.kind), t: 1, L: 1 }; l.push(o); this.scene.add(o.a.g); } const a = o.a; o.t = 0; o.L = life; a.g.position.copy(f.a.g.position); a.g.rotation.copy(f.a.g.rotation); a.b.forEach((b, i) => { b.quaternion.copy(f.a.b[i].quaternion); b.position.copy(f.a.b[i].position); }); const C = INK[f.kind]; a.u.uFlC.value.set(...(this.gn = !this.gn) ? C.a : C.b); a.g.visible = true; }
   cast(k) {
-    const { P, G, toast, act, net, yaw, views, snd } = this.X, p = POW.find(q => q.k === k); if (!p || P.down || P.car >= 0 || P.bike || P.swim || P.climb || P.fly) return; const kind = P.kind; P.rei ??= 50;
+    const { P, G, toast, act, net, yaw, views, snd } = this.X, p = POW.find(q => q.k === k); if (!p || P.down || this.X.held?.() || P.car >= 0 || P.bike || P.swim || P.climb || P.fly) return; const kind = P.kind; P.rei ??= 50;
     if (k === 'duo') return this.X.duo();
-    if (!this.open(p)) return toast(`«${this.name(p, kind)}» откроется по сюжету`); if ((this.cd[k] || 0) > G.t) return; if (P.rei < p.e) { if (!(this.low > G.t)) { this.low = G.t + 1.5; toast(k === 'wake' ? 'Нужна полная энергия Рэйко' : 'Мало энергии Рэйко. Бей теней, она растёт'); snd.sfx('ui'); } return; }
+    if (!this.open(p)) return p.scr ? 0 : toast(`«${this.name(p, kind)}» откроется по сюжету`); if ((this.cd[k] || 0) > G.t) return; if (P.rei < p.e) { if (!(this.low > G.t)) { this.low = G.t + 1.5; toast(k === 'wake' ? 'Нужна полная энергия Рэйко' : 'Мало энергии Рэйко. Бей теней, она растёт'); snd.sfx('ui'); } return; }
     P.rei -= p.e; this.cd[k] = G.t + p.cd; if (!this.awake || k !== 'dash') P.act = ''; const m = { k, x: P.x, y: P.y, z: P.z, r: P.r };
     if (k === 'dash') { const { inp } = this.X; P.r = inp.mx || inp.mz ? yaw() + Math.atan2(-inp.mx, -inp.mz) + Math.PI : P.r; m.r = P.r; this.X.dodge(); P.dash = { t: 0, r: P.r, hit: new Set(), g: 0 }; P.inv = Math.max(P.inv, .45); P.vy = 0; snd.sfx('dash'); this.X.dust(P.x, P.y, P.z, .5, 5); }
     else { let b = null, bd = 16; for (const v of views.values()) if (v.st !== 'die') { const d = dist2(v.x, v.z, P.x, P.z), a = Math.abs(angDiff(yaw() + Math.PI, Math.atan2(v.x - P.x, v.z - P.z))); if (d < bd && a < .7) { bd = d; b = v; } } P.r = m.r = b ? Math.atan2(b.x - P.x, b.z - P.z) : yaw() + Math.PI; }
-    if (k === 'blade') { P.start('atk', .36); P.n = 1; P.hit = true; } else if (k === 'seal') { P.start('use', .4); act(P, { a: 'seal', x: P.x, y: P.y, z: P.z }); } else if (k === 'rays' || k === 'wake') { P.start('cast', k === 'wake' ? 1.15 : .8); P.inv = Math.max(P.inv, k === 'wake' ? 1.4 : .6); } else if (k === 'slow') act(P, { a: 'slow' });
-    if (['rays', 'slow', 'wake'].includes(k)) this.X.cutin(this.name(p, kind), kind, k === 'wake'); if (k === 'wake') { P.wake = G.t + 20; P.rei = 40; this.X.pull(1.1); act(P, { a: 'wake' }); }
+    if (k === 'blade') { P.start('atk', .36); P.n = 1; P.hit = true; } else if (k === 'seal') { P.start('use', .4); act(P, { a: 'seal', x: P.x, y: P.y, z: P.z }); } else if (k === 'dragon') { P.start('cast', .9); P.inv = Math.max(P.inv, .8); } else if (k === 'rays' || k === 'wake') { P.start('cast', k === 'wake' ? 1.15 : .8); P.inv = Math.max(P.inv, k === 'wake' ? 1.4 : .6); } else if (k === 'slow') act(P, { a: 'slow' });
+    if (['rays', 'slow', 'wake', 'dragon'].includes(k)) this.X.cutin(this.name(p, kind), kind, k === 'wake' || k === 'dragon'); if (k === 'wake') { P.wake = G.t + 20; P.rei = 40; this.X.pull(1.1); act(P, { a: 'wake' }); }
     if (k === 'rays') { const l = [...views.values()].filter(v => v.st !== 'die' && v.st !== 'rise' && dist2(v.x, v.z, P.x, P.z) < 15).sort((a, b) => dist2(a.x, a.z, P.x, P.z) - dist2(b.x, b.z, P.x, P.z)); m.at = [...Array(9)].map((_, i) => { const v = l[i % Math.max(1, l.length)]; if (v && i < Math.max(l.length, 5)) return [v.x, v.z, v.id]; const a = m.r + (Math.random() - .5) * 2.4, d = 3 + Math.random() * 8; return [P.x + Math.sin(a) * d, P.z + Math.cos(a) * d, 0]; }); }
     this.show(P, m, true); net.send({ t: 'pow', m: { ...m, x: +m.x.toFixed(2), y: +m.y.toFixed(2), z: +m.z.toFixed(2), r: +m.r.toFixed(2) } });
   }
@@ -61,6 +62,7 @@ export class Powers {
     const { G, snd, shakeIt, groundAt } = this.X, C = INK[f.kind], k = m.k; if (k === 'blade') { this.fl.push({ x: m.x + Math.sin(m.r) * .8, y: m.y + 1.05, z: m.z + Math.cos(m.r) * .8, r: m.r, t: 0, C, mine, hit: new Set(), tilt: (Math.random() - .5) * .9, s: Math.random() }); snd.sfx('blade'); }
     else if (k === 'seal') { this.seals.push({ x: m.x, y: m.y + .09, z: m.z, t: 0, C }); if (this.seals.length > 3) this.seals.shift(); snd.sfx('light'); }
     else if (k === 'rays') { m.at.forEach(([x, z, id], i) => this.wait.push({ t: .32 + i * .085, f: () => { const y = groundAt(x, z, m.y + 2); this.beam(x, y, z, .62, 16, .42, C); this.X.sparks(x, y + .3, z, C.a, 9, 6); this.X.dust(x, y, z, .4, 3); snd.sfx('ray', .7); shakeIt(.1); if (mine && id) this.X.strike(id, 1.9, x, z, 6); } })); }
+    else if (k === 'dragon') this.dragon?.call(m, mine);
     else if (k === 'slow') { snd.sfx('slow'); this.X.ring(m.x, m.y, m.z, C.b, 12); }
     else if (k === 'wake') { f.wake = G.t + 20; snd.sfx('wake'); this.wait.push({ t: .62, f: () => { this.beam(m.x, m.y - .2, m.z, 1.05, 34, .8, C); this.X.ring(m.x, m.y, m.z, C.a, 9); this.X.sparks(m.x, m.y + 1, m.z, C.a, 34, 11); this.X.dust(m.x, m.y, m.z, .8, 10); this.flash(); shakeIt(.6); snd.sfx('boom'); if (mine) for (const v of this.X.views.values()) if (v.st !== 'die' && dist2(v.x, v.z, m.x, m.z) < 8) this.X.strike(v.id, 1.5, m.x, m.z, 14); } }); }
   }
@@ -72,7 +74,7 @@ export class Powers {
     for (const v2 of views.values()) if (v2.st !== 'die' && v2.st !== 'rise' && !d.hit.has(v2.id) && dist2(v2.x, v2.z, P.x, P.z) < 1.7 + v2.a.scale * .3) { d.hit.add(v2.id); this.X.strike(v2.id, 1.2, P.x - Math.sin(d.r), P.z - Math.cos(d.r), 5); } if (d.t >= T) { P.dash = null; P.px = Math.sin(d.r) * 5; P.pz = Math.cos(d.r) * 5; if (d.hit.size) this.gain(4 * d.hit.size); } return true;
   }
   update(dt, dyn) {
-    const { G, P, M, collide, views, groundAt } = this.X; P.rei = Math.min(100, (P.rei ?? 50) + dt * (this.awake ? 7 : G.fight ? 2.4 : 4)); this.tone = damp(this.tone, G.slow > G.t && !this.X.pair?.() ? 1 : 0, 9, dt); this.imp = Math.max(0, this.imp - dt);
+    this.dragon?.update(dt, dyn); const { G, P, M, collide, views, groundAt } = this.X; P.rei = Math.min(100, (P.rei ?? 50) + dt * (this.awake ? 7 : G.fight ? 2.4 : 4)); this.tone = damp(this.tone, G.slow > G.t && !this.X.pair?.() ? 1 : 0, 9, dt); this.imp = Math.max(0, this.imp - dt);
     for (let i = this.wait.length - 1; i >= 0; i--) if ((this.wait[i].t -= dt) <= 0) this.wait.splice(i, 1)[0].f();
     for (const m of this.bl) m.visible = false; this.fl = this.fl.filter(b => { b.t += dt; const v = 23; b.x += Math.sin(b.r) * v * dt; b.z += Math.cos(b.r) * v * dt; const g = groundAt(b.x, b.z, b.y); b.y = Math.max(b.y, g + .75); if (b.mine) for (const e of views.values()) if (e.st !== 'die' && e.st !== 'rise' && !b.hit.has(e.id) && dist2(e.x, e.z, b.x, b.z) < 1.6 + e.a.scale * .35 && Math.abs(e.y - b.y) < 3) { b.hit.add(e.id); this.X.strike(e.id, 1.5, b.x - Math.sin(b.r) * 2, b.z - Math.cos(b.r) * 2, 5); } return b.t < .85 && !collide({ x: b.x, z: b.z }, .1, b.y - .3); });
     this.fl.slice(-4).forEach((b, i) => { const m = this.bl[i], u = m.material.uniforms, s = 1 + b.t * .5; m.visible = true; m.position.set(b.x, b.y, b.z); m.rotation.set(0, b.r, b.tilt + .25, 'YXZ'); m.scale.setScalar(s); u.uT.value = clamp((b.t - .5) / .35); u.uS.value = b.s; u.uA.value.set(...b.C.a); u.uB.value.set(...b.C.b); dyn.add(b.x, groundAt(b.x, b.z, b.y) + .07, b.z, b.C.a[0] * .7, b.C.a[1] * .7, b.C.a[2] * .7, 2.6, 1); });

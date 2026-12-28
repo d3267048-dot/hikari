@@ -1,8 +1,11 @@
 // The body of a car: which triangle belongs to which part, and how every blow is remembered and drawn.
 import * as THREE from 'three';
 import { clamp } from './util.js';
+// what the garage can put on: name, colour
+export const RIMS = [['Свои', null], ['Золото', [1.0, .70, .18]], ['Чёрные', [.10, .09, .12]], ['Белые', [.96, .95, .92]], ['Алые', [.86, .12, .14]], ['Синие', [.12, .38, .92]], ['Мятные', [.30, .86, .66]], ['Розовые', [.98, .42, .68]]];
+export const NEON = [['Без неона', null], ['Голубой', [.15, .75, 1]], ['Розовый', [1, .18, .62]], ['Фиолетовый', [.55, .20, 1]], ['Зелёный', [.20, 1, .35]], ['Огненный', [1, .42, .08]], ['Белый', [.85, .9, 1]]];
 
-export const PART = { hood: 1, bumperF: 2, bumperR: 3, doorL: 4, doorR: 5 }, HITS = 10, ROWS = 40, WIDE = 5 + HITS * 2;
+export const PART = { hood: 1, bumperF: 2, bumperR: 3, doorL: 4, doorR: 5 }, HITS = 10, ROWS = 40, WIDE = 6 + HITS * 2; // the last number is the colour of the rims
 const SPEC = { sedan: { hs: 1.1 }, taxi: { hs: 1.1 }, kei: { hs: 1.14, d1: .75 }, van: { hs: 1.72, d0: .55, d1: 1.5 }, coupe: { hs: 1.0 }, super: { hs: 1.12, d0: -.55, d1: .78 }, superF: { hs: 1.12, d0: -.55, d1: .78 } };
 // Tags every corner with its part (aP + 8 × part) and cuts out copies of the parts that can fly off.
 export function dissect(g, kind) {
@@ -35,16 +38,16 @@ export class Rows {
   constructor() { this.a = new Float32Array(WIDE * ROWS * 4); this.t = new THREE.DataTexture(this.a, WIDE, ROWS, THREE.RGBAFormat, THREE.FloatType); this.t.minFilter = this.t.magFilter = THREE.NearestFilter; this.n = 0; }
   begin() { this.n = 0; } end() { if (this.n) this.t.needsUpdate = true; }
   put(c, i) { // returns the row number, from 1
-    if (this.n >= ROWS) return 0; const a = this.a, d = c.dm; let o = this.n * WIDE * 4; const w = (x, y, z, q) => { a[o++] = x; a[o++] = y; a[o++] = z; a[o++] = q; };
+    if (this.n >= ROWS) return 0; const a = this.a, d = c.dm; let o = this.n * WIDE * 4; const w = (x, y, z, q) => { a[o++] = x; a[o++] = y; a[o++] = z; a[o++] = q; }, r = c.tn?.r ? RIMS[c.tn.r][1] : null; if (r) { const k = (this.n * WIDE + WIDE - 1) * 4; a[k] = r[0]; a[k + 1] = r[1]; a[k + 2] = r[2]; a[k + 3] = 1; } else a[(this.n * WIDE + WIDE) * 4 - 1] = 0;
     w(c.pit || 0, c.rol || 0, c.hev || 0, (c.st || 0) * .5); w(c.spin || 0, d ? d.hood * (.75 + (c.flap || 0)) : 0, d ? d.lost : 0, d ? d.hits.length : 0); w(d ? d.wear : 0, d ? d.wheels : 0, d ? d.dL * (.8 + (c.flap || 0)) : 0, d ? d.dR * (.8 + (c.flap || 0)) : 0); w(i.wF, i.wR, i.wy, i.wx); w(i.hs, i.hy, i.d1, i.dx + (d ? Math.floor(clamp(d.glass) * 50) * 10 : 0)); if (d) for (const h of d.hits) { w(h[0], h[1], h[2], h[6]); w(h[3], -.12, h[4], h[5]); } return ++this.n;
   }
 }
 // GLSL: bends q, the corner in the car's own space, and its normal m
 export const BEND = /* glsl */`
-uniform highp sampler2D uCar; attribute float aD; varying float vD,vG,vE; varying vec3 vQ;
+uniform highp sampler2D uCar; attribute float aD; varying float vD,vG,vE; varying vec3 vQ; varying vec4 vRim;
 #define F(i) texelFetch(uCar,ivec2(i,row),0)
-void bend(inout vec3 q,inout vec3 m){ vQ=q; vD=vG=vE=0.; int row=int(aD+.5)-1; if(row<0)return; float pt=floor(aP/8.+.01); vec4 a=F(0),b=F(1),c=F(2),w=F(3),k=F(4); float gl=floor(k.w/10.); k.w-=gl*10.; vG=gl/50.; vE=c.x;
-  if(pt>7.5){ bool fr=pt<9.5; float sd=mod(pt,2.)<.5?1.:-1.; vec3 o=vec3(sd*w.w,w.z,fr?w.x:w.y),e=q-o; if(((int(c.y)>>(int(pt)-8))&1)==1){ q=o; return; } float s=sin(b.x),t=cos(b.x); e.yz=vec2(e.y*t-e.z*s,e.y*s+e.z*t); m.yz=vec2(m.y*t-m.z*s,m.y*s+m.z*t); e.x+=e.y*c.x*.22*sin(b.x*.5+pt*2.); if(fr){ s=sin(a.w); t=cos(a.w); e.xz=vec2(e.x*t+e.z*s,e.z*t-e.x*s); m.xz=vec2(m.x*t+m.z*s,m.z*t-m.x*s); } q=o+e; return; }
+void bend(inout vec3 q,inout vec3 m){ vQ=q; vD=vG=vE=0.; vRim=vec4(0.); int row=int(aD+.5)-1; if(row<0)return; float pt=floor(aP/8.+.01); vec4 a=F(0),b=F(1),c=F(2),w=F(3),k=F(4); float gl=floor(k.w/10.); k.w-=gl*10.; vG=gl/50.; vE=c.x;
+  if(pt>7.5){ vRim=F(${WIDE - 1}); bool fr=pt<9.5; float sd=mod(pt,2.)<.5?1.:-1.; vec3 o=vec3(sd*w.w,w.z,fr?w.x:w.y),e=q-o; if(((int(c.y)>>(int(pt)-8))&1)==1){ q=o; return; } float s=sin(b.x),t=cos(b.x); e.yz=vec2(e.y*t-e.z*s,e.y*s+e.z*t); m.yz=vec2(m.y*t-m.z*s,m.y*s+m.z*t); e.x+=e.y*c.x*.22*sin(b.x*.5+pt*2.); if(fr){ s=sin(a.w); t=cos(a.w); e.xz=vec2(e.x*t+e.z*s,e.z*t-e.x*s); m.xz=vec2(m.x*t+m.z*s,m.z*t-m.x*s); } q=o+e; return; }
   int n=int(b.w); for(int i=0;i<${HITS};i++){ if(i>=n)break; vec4 h=F(5+i*2),d=F(6+i*2); vec3 e=q-h.xyz; e.y*=.8; float l=dot(e,e)/(h.w*h.w); if(l<1.){ float f=1.-l; f*=f; float u=sin(vQ.x*9.+vQ.y*7.+d.w*9.)*sin(vQ.y*11.+vQ.z*8.); q+=d.xyz*d.w*f*(1.+.5*u); q.y+=u*d.w*f*.4*step(.35,vQ.y); vD+=d.w*f*2.4; } }
   int p=int(pt); if(p>0&&((int(b.z)>>p)&1)==1){ q-=m*.11; vD=-9.; } else if(p==1&&b.y>0.){ vec2 e=vec2(q.y-k.y,q.z-k.x); float s=sin(b.y),t=cos(b.y); q.y=k.y+e.x*t+e.y*s; q.z=k.x+e.y*t-e.x*s; vD=max(vD,.1); } else if(p>3){ float g=p==4?c.z:c.w,sd=p==4?1.:-1.; if(g>0.){ vec2 e=vec2((q.x)*sd-k.w,q.z-k.z); float s=sin(g),t=cos(g); q.x=sd*(k.w+e.x*t-e.y*s); q.z=k.z+e.x*s+e.y*t; vD=max(vD,.1); } }
   q.y-=.4; float s=sin(a.x),t=cos(a.x); q.yz=vec2(q.y*t-q.z*s,q.y*s+q.z*t); s=sin(a.y); t=cos(a.y); q.xy=vec2(q.x*t-q.y*s,q.x*s+q.y*t); q.y+=.4+a.z; }
