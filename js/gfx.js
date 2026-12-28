@@ -7,7 +7,7 @@ import { packs, packed, layers } from './bc.js';
 export const jobs = []; // pictures still being packed; the game waits for them before the first frame
 export const L = {}; // texture-array layer ids, filled by makeTextures
 export const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const S = 512, TAU2 = Math.PI * 2;
+const S = 512, TAU2 = Math.PI * 2, AGED = 25; // the layer of wear on the walls; the one after it is for the ground
 
 export const U = {
   uCurve: { value: new THREE.Vector4() }, uElevation: { value: 0 },
@@ -91,14 +91,15 @@ export function worldMaterial() {
         }
         gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
     fragmentShader: COMMON + `uniform sampler2DArray uTex; varying vec3 vC,vN,vW; varying vec2 vU; varying float vL,vK;
-      void main(){ float l=floor(vL+.5),k=floor(vK+.5); vec4 t=texture(uTex,vec3(vU,l)); vec3 n=normalize(vN); vec3 b=k>2.5?t.rgb*vC:calm(t.rgb*vC); if(n.y>.8){ float mv=textureLod(uNoise,vW.xz*.013,0.).r,mw=textureLod(uNoise,vW.xz*.047+.3,0.).r; b*=mix(vec3(.86,.85,.84),vec3(1.09,1.07,1.03),smoothstep(.34,.66,mv*.6+mw*.4)); } else { b*=1.-.22*exp(-max(vW.y,0.)*1.1); { b*=mix(vec3(.90,.93,1.03),vec3(1.05,1.02,.96),smoothstep(.0,8.,vW.y)); float nr=1.-smoothstep(22.,55.,distance(vW,cameraPosition)); if(nr>.01){ vec2 q=vec2(vW.x+vW.z,vW.y)*.5; float s0=textureLod(uNoise,vec2(q.x*.42+q.y*.30,q.y*.11-q.x*.05),0.).r; b*=1.+nr*(.10*smoothstep(.55,.60,s0)-.09*(1.-smoothstep(.38,.43,s0))); } } } vec2 gx=dFdx(vW.xz),gy=dFdy(vW.xz);
+      void main(){ float l=floor(vL+.5),k=floor(vK+.5); vec4 t=texture(uTex,vec3(vU,l)); vec3 n=normalize(vN); bool st=k==2.&&l>.5&&l<3.5; vec4 cob=texture(uTex,vec3(vW.xz*.2,1.)); cob.rgb*=vec3(.86,.88,.92); if(st)t.rgb=l>1.5?mix(cob.rgb,t.rgb*1.02,t.a*.93):cob.rgb; // paint lies on the stones of the street
+        vec2 aq=n.y>.8?vW.xz*.111:vec2(abs(n.x)>abs(n.z)?vW.z:vW.x,vW.y)*.167; vec3 ag=texture(uTex,vec3(aq,n.y>.8?${AGED+1}.:${AGED}.)).rgb*2.; float hard=l<5.5||l>7.5&&l<8.5?1.:l>9.5?.75:.35; vec3 b=k>2.5?t.rgb*vC:calm(t.rgb*vC); if(n.y>.8){ float mv=textureLod(uNoise,vW.xz*.013,0.).r,mw=textureLod(uNoise,vW.xz*.047+.3,0.).r; b*=mix(vec3(.86,.85,.84),vec3(1.09,1.07,1.03),smoothstep(.34,.66,mv*.6+mw*.4)); } else { b*=1.-.22*exp(-max(vW.y,0.)*1.1); { b*=mix(vec3(.92,.93,1.),vec3(1.05,1.02,.95),smoothstep(.0,8.,vW.y)); } } if(k<2.5)b*=mix(vec3(1.),ag,hard); if(hard>.9&&n.y>.8)b=mix(vec3(dot(b,vec3(.34,.52,.14)))*vec3(1.06,1.,.88),b,.66); vec2 gx=dFdx(vW.xz),gy=dFdy(vW.xz);
         if(vW.y<-.02&&abs(n.y)<.6){ float q=(vW.x+vW.z),ny=textureLod(uNoise,vec2(q*.09,.37),0.).r,h=vW.y+1.4; float line=.30+ny*.55+.05*sin(uTime*.9+q*.7); b=mix(b,b*vec3(.46,.50,.50),1.-smoothstep(line-.10,line+.06,h)); b=mix(b,vec3(.30,.40,.20)*(.7+ny*.6),.55*smoothstep(.50,.62,textureLod(uNoise,vec2(q*.31,h*.5),0.).r)*(1.-smoothstep(.0,.55,h))); b+=smoothstep(line+.05,line+.02,h)*smoothstep(line-.02,line+.01,h)*.07; } // the canal wall stays wet above the water, with a green edge
         vec3 vd=normalize(cameraPosition-vW);
         float ls=shadow(vW,n),lit=smoothstep(-.02,.22,dot(n,uSun))*ls;
         vec3 amb=mix(uGnd,uSky,n.y*.5+.5);
         vec2 op=sky(vW+n*.7); float opn=mix(1.,smoothstep(.08,.85,op.x),.30*(1.-.3*uNight)); amb*=opn; b*=1.-.42*smoothstep(.10,.75,n.y>.8?op.y:0.); amb+=uSunCol*vec3(.24,.17,.10)*(1.-uNight)*mix(.45,1.,op.x)*(1.-max(n.y,0.))*exp(-max(vW.y,0.)*.22); // light thrown up by the warm pavement
         // Cool shade on the pavement, leaving the orange hour to the key light.
-        vec3 shade=mix(vec3(.93,.99,1.20),vec3(1.),max(lit,uNight));
+        vec3 shade=mix(vec3(1.,1.,1.10),vec3(1.),max(lit,uNight));
         vec3 c=b*(amb*shade+uSunCol*lit*mix(.97,1.02,step(.8,n.y))); c+=b*vec3(.34,.13,.02)*4.*lit*(1.-lit)*uShOn*(1.-uNight)*step(0.,dot(n,uSun)); // a warm brush line where light meets shade
         // Sun-bleached stone catches a broad highlight on the top of each slab.
         if(k==2. && n.y>.8){
@@ -190,14 +191,14 @@ vec3 drawn(float m,vec2 s,vec2 f){
   float fade=1.-smoothstep(.10,.34,fw); k=mix(vec3(1.),k,1.-smoothstep(.16,.5,fw)); return k*mix(vec3(1.),vec3(.36,.27,.30),ink*fade*.85)*(1.+hi*fade*.22);
 }
 `;
-export function buildingMaterial(tex, plain, art) {
-  return std({ uniforms: { ...U, uMap: { value: tex } }, defines: { ...(plain ? { PLAIN: 1 } : {}), PAINTED: art ? 'true' : 'false' },
+export function buildingMaterial(tex, plain, art, thing) { // thing: street furniture, kept cleaner than the walls
+  return std({ uniforms: { ...U, uMap: { value: tex } }, defines: { ...(plain ? { PLAIN: 1 } : {}), PAINTED: art ? 'true' : 'false', THING: thing ? 'true' : 'false' },
     vertexShader: `attribute float aK,aI,aM; attribute vec2 aS; varying vec3 vN,vW,vT; varying vec2 vU,vP; varying float vK,vI,vS; varying float vM; void main(){ vU=uv; vK=aK; vI=aI;
       #ifndef PLAIN
       vM=aM; vP=aS;
       #endif
       vec4 w=instanceMatrix*vec4(position,1.); vW=w.xyz; vN=mat3(instanceMatrix)*normal; vT=instanceColor; vS=fract(instanceMatrix[3].x*.137+instanceMatrix[3].z*.071); gl_Position=projectionMatrix*viewMatrix*w; }`,
-    fragmentShader: COMMON + (plain ? '' : INK) + `uniform sampler2D uMap; varying vec3 vN,vW,vT; varying vec2 vU,vP; varying float vK,vI,vS; varying float vM; void main(){ vec3 t=texture(uMap,vU).rgb;
+    fragmentShader: COMMON + (plain ? '' : INK) + `uniform sampler2D uMap; uniform sampler2DArray uTex; varying vec3 vN,vW,vT; varying vec2 vU,vP; varying float vK,vI,vS; varying float vM; void main(){ vec3 t=texture(uMap,vU).rgb;
       #ifndef PLAIN
       vec2 f=fwidth(vP)*1.1; float pm=floor(vM+.5); if(pm>.5&&abs(vM-pm)<.02&&max(f.x,f.y)<.5) t*=drawn(pm,vP,f);
       #endif
@@ -206,7 +207,12 @@ export function buildingMaterial(tex, plain, art) {
       #ifndef PLAIN
       if((vK<.5||vK>4.5)&&abs(n.y)<.5){ float st=N(vec2(vP.x*.55+vS*7.,vP.y*.035),f*vec2(.55,.035)),bl=N(vP*.05+vS*3.,f*.05); b*=1.-.13*smoothstep(.50,.62,st)*(1.-smoothstep(.1,.4,max(f.x,f.y))); b*=mix(vec3(.88,.86,.84),vec3(1.08,1.05,1.),smoothstep(.36,.62,bl)); b*=mix(vec3(1.),vec3(.62,.60,.54),exp(-max(vW.y,0.)*1.5)); }
       #endif
-      if(vK<.5&&abs(n.y)<.5){ b*=mix(vec3(.90,.93,1.03),vec3(1.05,1.02,.96),smoothstep(.0,8.,vW.y)); float nr=1.-smoothstep(22.,55.,distance(vW,cameraPosition)); if(nr>.01){ vec2 q=vec2(vW.x+vW.z,vW.y)*.5; float s0=textureLod(uNoise,vec2(q.x*.42+q.y*.30,q.y*.11-q.x*.05),0.).r; b*=1.+nr*(.10*smoothstep(.55,.60,s0)-.09*(1.-smoothstep(.38,.43,s0))); } } // brush marks: cool and dark at the foot, warm under the eaves
+      #ifndef PLAIN
+      { bool up=abs(n.y)>.5; vec3 ag=texture(uTex,vec3(up?vW.xz*.167:vec2(vW.x+vW.z,vW.y)*.167+vS*3.7,${AGED}.)).rgb*2.; float w=vK>4.5?.6:vK>.5?0.:pm>5.5&&pm<7.5?1.:pm>2.5&&pm<5.5?.65:pm>.5&&pm<2.5?.45:pm>9.5&&pm<10.5?0.:.6;
+        if(THING)w*=.30; if(!THING&&vK<.5&&pm>5.5&&pm<7.5){ float g=dot(b,vec3(.34,.52,.14)),mx=max(b.r,max(b.g,b.b)),s=1.-smoothstep(.24,.36,(mx-min(b.r,min(b.g,b.b)))/(mx+.01)); vec3 sand=mix(vec3(1.17,1.,.76),vec3(1.22,.97,.66),fract(vS*7.3)); b=mix(b,g*sand*1.04,s*.8); } // old plaster: cream, sand, ochre
+        b*=mix(vec3(1.),ag,w); }
+      #endif
+      if(vK<.5&&abs(n.y)<.5){ b*=mix(vec3(.92,.93,1.),vec3(1.05,1.02,.95),smoothstep(.0,8.,vW.y)); } // brush marks: cool and dark at the foot, warm under the eaves
       vec2 op=sky(vW+n*.9); float opn=mix(1.,smoothstep(.06,.80,op.x),.27*(1.-.3*uNight)); vec3 c=b*(mix(uGnd,uSky,n.y*.35+.65)*mix(1.30,1.12,uNight)*opn+uSunCol*vec3(.28,.20,.12)*max(.55-n.y*.6,0.)*mix(.45,1.,op.x)*(1.-uNight)*exp(-max(vW.y,0.)*.16)+uSunCol*lit*1.02); vec3 ct=cityTint(vW); c+=b*(ct*uNight*(.6*exp(-max(vW.y,0.)*.12)+.05)+warm(vW));
       if(vK>4.5){ float tl=dot(t,vec3(.34)),gk=smoothstep(.0,.035,t.b-t.r)*smoothstep(.24,.31,tl)*(1.-smoothstep(.60,.70,tl))*step(abs(n.y),.4); if(gk>.01){ vec2 id=floor(vP/vec2(1.7,3.1)+vS*5.); float h=h12(id+vS*31.); vec3 w=h12(id+9.)<.75?vec3(1.,.74,.4):vec3(.72,.88,1.); c+=gk*step(.45,h)*smoothstep(h*.7,h*.7+.1,uNight)*uPw*w*(.34+.75*tl)*(.8+.5*h); vec3 vd=normalize(cameraPosition-vW); c=mix(c,uSky*1.25,gk*(1.-uNight)*.22*smoothstep(.02,.05,abs(fract((vP.x+vP.y)*.22+dot(reflect(-vd,n),vec3(.6,.3,.5)))-.5)-.36)); } } // painted houses: the glass is told by its colour
       else if(vK>3.5) c+=t*vec3(1.25,1.02,.78)*uNight*1.05*uPw; else if(vK>.5){ float h=h12(vec2(floor(vI+.5),floor(vS*97.))); vec3 w=h12(vec2(vI,vS*31.))<.72?vec3(1.,.74,.4):vec3(.72,.88,1.); c+=step(.42,h)*smoothstep(h*.7,h*.7+.1,uNight)*uPw*w*(.22+.5*dot(t,vec3(.34)))*(.7+.5*h); vec3 vd=normalize(cameraPosition-vW); { vec3 rf=reflect(-vd,n); float gl=smoothstep(.955,.975,dot(rf,uSun)+.018*(h-.5)); c+=gl*(1.-uNight)*uShOn*vec3(1.1,1.,.78)*(.55+.45*h); c=mix(c,uSky*1.25,(1.-uNight)*.20*smoothstep(.02,.05,abs(fract((vP.x+vP.y)*.22+dot(rf,vec3(.6,.3,.5)))-.5)-.36)); } c+=(1.-uNight)*uSky*.10*pow(1.-max(dot(n,vd),0.),2.); }
@@ -498,10 +504,10 @@ export function setTime(h) {
 export function makeTextures(renderer, onStep) {
   const Z = quality.compact ? 1 : 2, SZ = S * Z; // drawn on a 512 grid, painted at 512 or 1024
   const mk = () => { const c = document.createElement('canvas'); c.width = c.height = SZ; const x = c.getContext('2d', { willReadFrequently: true }); x.scale(Z, Z); return x; };
-  const g = mk(), m = mk(), R = rng(77);
-  // 10 ground layers, 8 facades, 4 storefronts, 3 construction materials.
+  const g = mk(), m = mk(), S0 = rng(77); let R = S0; // the order of the draws below is what the land was planted with: new paint takes numbers of its own
+  // 10 ground layers, 8 facades, 4 storefronts, 3 construction materials, 2 of wear.
   // Pack each canvas immediately instead of retaining two full RGBA copies per layer.
-  const n = 10 + 8 + 4 + 3, LY = packs(renderer) && layers(SZ, SZ, { alpha: 1, repeat: 1, aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()) }); let data = LY ? null : new Uint8Array(SZ * SZ * 4 * n);
+  const n = 10 + 8 + 4 + 3 + 2, LY = packs(renderer) && layers(SZ, SZ, { alpha: 1, repeat: 1, aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()) }); let data = LY ? null : new Uint8Array(SZ * SZ * 4 * n);
   let idx = 0;
   const css = (c, a = 1) => `rgba(${c >> 16 & 255},${c >> 8 & 255},${c & 255},${a})`;
   const wrapDo = f => { for (const ox of [0, -S]) for (const oy of [0, -S]) { g.save(); g.translate(ox, oy); f(); g.restore(); } };
@@ -525,8 +531,8 @@ export function makeTextures(renderer, onStep) {
   };
 
   base(0xffffff, 160, .035); push('plain');
-  base(0x5d606e, 200, .06); for (let i = 0; i < 120; i++) rect(R() * S, R() * S, 3, 2, R() < .5 ? 0x4c4f5c : 0x757888, .5); for (let i = 0; i < 1; i++) { let x = R() * S, y = R() * S; for (let j = 0; j < 6; j++) { const a = x + (R() - .5) * 90, b = y + (R() - .5) * 90; line(x, y, a, b, 2, 0x3a3640, .6); x = a; y = b; } } push('asphalt');
-  { const road = g.getImageData(0, 0, SZ, SZ); rect(0, 0, 0, 0, 0); g.globalAlpha = 1; for (const x of [18, 486]) { rect(x, 0, 8, S, 0xe8e4d8, .85); } rect(252, 40, 8, 180, 0xf0d070, .95); rect(252, 296, 8, 180, 0xf0d070, .95); push('road'); g.putImageData(road, 0, 0); for (let i = 0; i < 8; i++) { rect(i * 64 + 14, 0, 36, S, 0xf0ece0, .9); } strokes(60, 40, 10, .14, 0x55525a, 0x6a6670); push('zebra'); }
+  base(0x5d606e, 200, .06); for (let i = 0; i < 120; i++) rect(R() * S, R() * S, 3, 2, R() < .5 ? 0x4c4f5c : 0x757888, .5); for (let i = 0; i < 1; i++) { let x = R() * S, y = R() * S; for (let j = 0; j < 6; j++) { const a = x + (R() - .5) * 90, b = y + (R() - .5) * 90; line(x, y, a, b, 2, 0x3a3640, .6); x = a; y = b; } } 
+  { const road = g.getImageData(0, 0, SZ, SZ); rect(0, 0, 0, 0, 0); g.globalAlpha = 1; for (const x of [18, 486]) { rect(x, 0, 8, S, 0xe8e4d8, .85); } rect(252, 40, 8, 180, 0xf0d070, .95); rect(252, 296, 8, 180, 0xf0d070, .95);  g.putImageData(road, 0, 0); for (let i = 0; i < 8; i++) { rect(i * 64 + 14, 0, 36, S, 0xf0ece0, .9); } strokes(60, 40, 10, .14, 0x55525a, 0x6a6670);  }
   // a slab of stone with an uneven outline, chipped corners, its own tone, a lit upper edge and a dark lower one
   const slab = (x, y, w, h, tones, o = {}) => { const gap = o.gap ?? 3, c = R.pick(tones), j = () => (R() - .5) * (o.wob ?? 5), P = [], add = (a, b) => P.push([a, b]), ch = () => R() < (o.chip ?? .3) ? 5 + R() * 13 : 2.5; const X0 = x + gap, Y0 = y + gap, X1 = x + w - gap, Y1 = y + h - gap, k = [ch(), ch(), ch(), ch()];
     add(X0 + k[0], Y0 + j() * .4); add((X0 + X1) / 2 + j() * 3, Y0 + j() * .5); add(X1 - k[1], Y0 + j() * .4); add(X1 + j() * .4, Y0 + k[1]); add(X1 + j() * .5, (Y0 + Y1) / 2 + j() * 2); add(X1 + j() * .4, Y1 - k[2]); add(X1 - k[2], Y1 + j() * .4); add((X0 + X1) / 2 + j() * 3, Y1 + j() * .5); add(X0 + k[3], Y1 + j() * .4); add(X0 + j() * .4, Y1 - k[3]); add(X0 + j() * .5, (Y0 + Y1) / 2 + j() * 2); add(X0 + j() * .4, Y0 + k[0]);
@@ -537,6 +543,11 @@ export function makeTextures(renderer, onStep) {
   const grit = (n, c, a, s = 2.4) => { for (let i = 0; i < n; i++) { const x = R() * S, y = R() * S, r = s * (.5 + R()); wrapDo(() => { g.fillStyle = css(R.pick(c), a * (.5 + R() * .5)); g.beginPath(); g.ellipse(x, y, r * 1.3, r, R() * 3, 0, 7); g.fill(); }); } };
   const moss = (n, c = [0x6c7a3c, 0x82904a]) => { for (let i = 0; i < n; i++) { const x = R() * S, y = R() * S; for (let k = 0; k < 7; k++) { const a = x + (R() - .5) * 34, b = y + (R() - .5) * 16, r = 2 + R() * 6; wrapDo(() => { g.fillStyle = css(R.pick(c), .30); g.beginPath(); g.ellipse(a, b, r * 1.5, r, 0, 0, 7); g.fill(); }); } } };
   const rows = (n, wide, tones, o) => { const h = S / n; for (let y = 0; y < n; y++) { let x = o.shift ? -R() * wide[0] : 0; const x0 = x; const W = []; let sum = 0; while (sum < S - wide[0] * .6) { const w = wide[0] + R() * (wide[1] - wide[0]); W.push(w); sum += w; } const k = S / sum; for (const w of W) { slab(x, y * h, w * k, h, tones, o); x += w * k; } } };
+  // streets: small worn paving stones, sand in the joints. The road and zebra layers hold only the paint of the lines, how much is left of it is in the mask
+  R = rng(501); base(0x84705a, 90, .07); rows(6, [54, 128], [0xaf9a80, 0xa28c72, 0xbaa68c, 0xa9947c, 0x97836c, 0xb6a48c, 0xa3917c], { gap: 2.6, wob: 8, chip: .7, crack: .20, shift: 1 }); for (let i = 0; i < 26; i++) { const x = R() * S, y = R() * S, w = 20 + R() * 70, c = R.pick([0xdcc294, 0xcfb283, 0x8a7156]); wrapDo(() => { g.fillStyle = css(c, .10 + R() * .16); g.beginPath(); g.ellipse(x, y, w, w * (.2 + R() * .3), R() * 3, 0, 7); g.fill(); }); } grit(220, [0x6e5840, 0xecd8b0, 0x9c8260], .4, 1.7); push('asphalt');
+  const worn = (n) => { for (let i = 0; i < n; i++) { const x = R() * S, y = R() * S, r = 1 + R() * R() * 9; for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { m.fillStyle = `rgba(0,0,0,${.35 + R() * .5})`; m.beginPath(); m.ellipse(x + ox, y + oy, r * (1 + R()), r * .6, R() * 3, 0, 7); m.fill(); } } };
+  base(0xf6ecd6, 0, 0); for (const x of [18, 486]) mask(x, 0, 9, S, 255); rect(200, 0, 120, S, 0xe89a1c); mask(251, 40, 10, 180, 255); mask(251, 296, 10, 180, 255); worn(620); push('road');
+  base(0xf6ecd6, 0, 0); for (let i = 0; i < 8; i++) mask(i * 64 + 14, 0, 36, S, 255); worn(900); push('zebra'); R = S0;
   base(0x7d6c5c, 60, .05); rows(7, [58, 104], [0xc9b79c, 0xbdaa90, 0xd4c4aa, 0xc2b2a0, 0xb8a78e], { gap: 2, wob: 3, chip: .22, crack: .12, shift: 1 }); grit(90, [0x6a5a4c, 0xe8dcc4], .4, 1.6); push('pave');
   base(0x998368, 60, .06); rows(4, [104, 190], [0xe5d6ae, 0xdecba6, 0xf3e5c7, 0xddd1b7, 0xf2d7a4, 0xd9c3a3], { gap: 2.2, wob: 9, chip: .59, crack: .26, shift: 1 }); grit(120, [0x7a6448, 0xf0e2c0], .45, 2); moss(5); push('plaza');
   base(0x7c8a48, 90, .08, 0x46602c); for (let i = 0; i < 40; i++) { const x = R() * S, y = R() * S, w = 30 + R() * 70, c = R.pick([0x6d7f3e, 0x8d9850, 0x627a3a, 0x98a058]); wrapDo(() => { g.fillStyle = css(c, .34); g.beginPath(); g.ellipse(x, y, w, w * .5, 0, 0, 7); g.fill(); }); } for (let i = 0; i < 420; i++) { const x = R() * S, y = R() * S, c = R.pick([0x55702f, 0xa2ac60, 0x4c662c, 0x8c9a4c, 0xb0b46c]), l = 8 + R() * 12, b = (R() - .5) * 8; wrapDo(() => { g.strokeStyle = css(c, .62); g.lineWidth = 2.6; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + b * .3, y - l * .6, x + b, y - l); g.stroke(); }); } push('grass');
@@ -596,6 +607,17 @@ export function makeTextures(renderer, onStep) {
   base(0xd8dce4, 60, .05); for (let y = 0; y < 8; y++) for (let x = 0; x < 9; x++) { const X = x * 64 - (y % 2) * 32, Y = y * 64, q = R(); g.fillStyle = css(q < .3 ? 0xc0c6d2 : q > .75 ? 0xf0f2f6 : 0xd8dce4); g.beginPath(); g.moveTo(X, Y); g.lineTo(X, Y + 42); g.quadraticCurveTo(X + 32, Y + 76, X + 64, Y + 42); g.lineTo(X + 64, Y); g.fill(); g.strokeStyle = css(0x5c5a70, .7); g.lineWidth = 3.4; g.stroke(); } push('tile');
   base(0xffffff, 100, .05); for (let x = 0; x < 16; x++) { const gr = g.createLinearGradient(x * 32, 0, x * 32 + 32, 0); gr.addColorStop(0, 'rgba(60,40,70,.30)'); gr.addColorStop(.25, 'rgba(255,255,255,.2)'); gr.addColorStop(1, 'rgba(30,20,30,0)'); g.fillStyle = gr; g.fillRect(x * 32, 0, 32, S); }  push('metal');
 base(0xbcae98, 160, .07); for (let i = 0; i < 26; i++) { const x = R() * S, w = 5 + R() * 22, y = R() * S, l = 90 + R() * 240; wrapDo(() => { const gr = g.createLinearGradient(0, y, 0, y + l); gr.addColorStop(0, 'rgba(74,56,44,.20)'); gr.addColorStop(1, 'rgba(74,56,44,0)'); g.fillStyle = gr; g.fillRect(x, y, w, l); }); } for (let i = 0; i < 4; i++) { line(0, i * 128, S, i * 128, 2.5, 0x7c6c5c, .5); line(i * 128, 0, i * 128, S, 2.5, 0x7c6c5c, .4); } for (let i = 0; i < 5; i++) { let x = R() * S, y = R() * S; for (let k = 0; k < 5; k++) { const p = x + (R() - .5) * 50, q = y + 14 + R() * 26; line(x, y, p, q, 1.8, 0x5a4a40, .6); x = p; y = q; } } grit(80, [0x8c7c68, 0xe0d4bc], .4, 2); push('concrete');
+
+  // years of weather, painted once and laid over everything: grey means no change. Walls 6 m a tile, ground 9 m
+  const blot = (n, cs, a, r, q = .5) => { for (let i = 0; i < n; i++) { const x = R() * S, y = R() * S, w = r * (.4 + R()), c = R.pick(cs), t = (R() - .5) * .9, al = a * (.4 + R() * .8); wrapDo(() => { g.fillStyle = css(c, al); g.beginPath(); g.ellipse(x, y, w, w * q, t, 0, 7); g.fill(); }); } };
+  const crackle = (x, y, a, l, w, dark = 0x3a2a24) => { const P = [[x, y]]; for (let i = 0; i < l; i++) { a += (R() - .5) * 1.1; const d = 7 + R() * 13; x += Math.cos(a) * d; y += Math.sin(a) * d; P.push([x, y]); if (w > .8 && R() < .28) crackle(x, y, a + (R() < .5 ? -1 : 1) * (.6 + R() * .6), 2 + R() * 4 | 0, w * .6, dark); } for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { g.save(); g.translate(ox, oy); g.lineCap = g.lineJoin = 'round'; for (const [c, al, o, k] of [[0xfff0d4, .42, 1.5, .9], [dark, .72, 0, 1]]) { for (let i = 1; i < P.length; i++) { g.strokeStyle = css(c, al); g.lineWidth = Math.max(.7, w * k * (1.25 - i / P.length)); g.beginPath(); g.moveTo(P[i - 1][0] + o, P[i - 1][1] + o); g.lineTo(P[i][0] + o, P[i][1] + o); g.stroke(); } } g.restore(); } };
+  const flake = (x, y, r, fill) => { const n = 13 + R() * 9 | 0, e = .7 + R() * 1.1, P = Array.from({ length: n }, (_, i) => { const t = (i + R() * .6) / n * 6.283, q = r * (.42 + R() * .75); return [x + Math.cos(t) * q * e, y + Math.sin(t) * q / e]; }); for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { g.save(); g.translate(ox, oy); const p = d => { g.beginPath(); P.forEach(([a, b], i) => i ? g.lineTo(a + d, b + d) : g.moveTo(a + d, b + d)); g.closePath(); }; p(1.6); g.fillStyle = css(0xfff0d2, .55); g.fill(); p(0); g.fillStyle = css(fill, .85); g.fill(); g.save(); p(0); g.clip(); g.lineWidth = 5; g.strokeStyle = css(0x3a2820, .5); p(1.5); g.stroke(); g.restore(); g.lineWidth = 1.3; g.strokeStyle = css(0x33241e, .7); p(0); g.stroke(); g.restore(); } };
+  const even = () => { const im = g.getImageData(0, 0, SZ, SZ), d = im.data, s = [0, 0, 0]; let q = 0; for (let i = 0; i < d.length; i += 4) q += d[i] * .34 + d[i + 1] * .52 + d[i + 2] * .14; q = 130 - q / (d.length / 4); s[0] = q + 1; s[1] = q; s[2] = q - 1; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) d[i + k] = clamp(d[i + k] + s[k], 0, 255); g.putImageData(im, 0, 0); };
+  R = rng(502); base(0x808080, 0, 0); blot(26, [0xa08c68, 0x6e6660, 0x9a8868, 0x746a5c], .20, 120, .6); blot(70, [0xa89470, 0x6a625c, 0x988a74], .16, 44, .45); strokes(150, 60, 7, .13, 0x4a3a34, 0xe8d4a8); strokes(110, 5, 70, .10, 0x4a3a34, 0xe0cca4);
+  for (let i = 0; i < 34; i++) { const x = R() * S, y = R() * S, w = 2 + R() * 11, l = 40 + R() * 190, a = .10 + R() * .22; wrapDo(() => { const q = g.createLinearGradient(0, y, 0, y + l); q.addColorStop(0, `rgba(58,44,38,${a})`); q.addColorStop(.25, `rgba(58,44,38,${a * .8})`); q.addColorStop(1, 'rgba(58,44,38,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(x - w * .5, y); g.lineTo(x + w * .5, y); g.lineTo(x + w * .2, y + l); g.lineTo(x - w * .3, y + l); g.fill(); }); }
+  for (let i = 0; i < 11; i++) flake(R() * S, R() * S, 4 + R() * R() * 24, R.pick([0x6e5c48, 0x7a6650, 0x665a50])); for (let i = 0; i < 9; i++) crackle(R() * S, R() * S, 1.2 + R() * .9, 5 + R() * 8 | 0, 1.7); grit(150, [0x55483e, 0xb8a680], .4, 1.5); even(); push('agedW');
+  base(0x808080, 0, 0); blot(22, [0x9c8c66, 0x6c665e, 0xa49268], .20, 130, .55); blot(60, [0xaa9668, 0x686058, 0xa08c62], .17, 40, .5); for (let i = 0; i < 10; i++) { const x = R() * S, y = R() * S; for (let k = 0; k < 9; k++) { const a = x + (R() - .5) * 60, b = y + (R() - .5) * 34, r = 3 + R() * 12, c = R.pick([0x5e7038, 0x6c7c40, 0x52642f]); wrapDo(() => { g.fillStyle = css(c, .20 + R() * .22); g.beginPath(); g.ellipse(a, b, r * 1.4, r * .8, R() * 3, 0, 7); g.fill(); }); } }
+  for (let i = 0; i < 14; i++) crackle(R() * S, R() * S, R() * 6.28, 4 + R() * 7 | 0, 1.3); for (let i = 0; i < 12; i++) flake(R() * S, R() * S, 3 + R() * 6, 0x6a5a48); grit(200, [0x584a3c, 0xc4b080], .4, 1.4); even(); push('agedG'); R = S0;
 
   if (idx !== n) throw new Error('Texture layer count mismatch: ' + idx);
   g.canvas.width = m.canvas.width = 0;
