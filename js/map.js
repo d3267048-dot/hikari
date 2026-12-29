@@ -79,7 +79,7 @@ export class Atlas {
     const X = v => (v - this.x) * s + w / 2, Y = v => (v - this.z) * s + h / 2, Q = (x, z) => Y(z - this.rise(x, z)); g.setTransform(D, 0, 0, D, 0, 0); g.fillStyle = '#134060'; g.fillRect(0, 0, w, h); g.imageSmoothingQuality = 'high'; g.drawImage(M.c, X(O), Y(O), (END - O) * s, (END - O) * s);
     const taken=[];
     const label=(n,x,y,f=14,col='#fff',optional=false)=>{
-      g.font='700 '+f+'px Rubik, sans-serif';
+      g.font='700 '+f+'px Maru, sans-serif';
       const a=g.measureText(n).width/2+6;
       if(optional && (y<62 || y>h-65 || taken.some(([u,v,b])=>Math.abs(x-u)<a+b && Math.abs(y-v)<f+7)))return;
       taken.push([x,y,a]);
