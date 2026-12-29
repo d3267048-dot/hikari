@@ -193,21 +193,25 @@ vec3 drawn(float m,vec2 s,vec2 f){
   float fade=1.-smoothstep(.10,.34,fw); k=mix(vec3(1.),k,1.-smoothstep(.16,.5,fw)); return k*mix(vec3(1.),vec3(.36,.27,.30),ink*fade*.85)*(1.+hi*fade*.22);
 }
 `;
-export function buildingMaterial(tex, plain, art, thing) { // thing: street furniture, kept cleaner than the walls
-  return std({ uniforms: { ...U, uMap: { value: tex } }, defines: { ...(plain ? { PLAIN: 1 } : {}), PAINTED: art ? 'true' : 'false', THING: thing ? 'true' : 'false' },
+export function buildingMaterial(tex, plain, art, thing, thin = thing) { // thing: street furniture, kept cleaner than the walls
+  return std({ side: THREE.DoubleSide, uniforms: { ...U, uMap: { value: tex } }, defines: { ...(plain ? { PLAIN: 1 } : {}), PAINTED: art ? 'true' : 'false', THING: thing ? 'true' : 'false', ...(thin ? { THIN: 1 } : {}) },
     vertexShader: `attribute float aK,aI,aM; attribute vec2 aS; varying vec3 vN,vW,vT; varying vec2 vU,vP; varying float vK,vI,vS; varying float vM; void main(){ vU=uv; vK=aK; vI=aI;
       #ifndef PLAIN
       vM=aM; vP=aS;
       #endif
       vec4 w=instanceMatrix*vec4(position,1.); vW=w.xyz; vN=mat3(instanceMatrix)*normal; vT=instanceColor; vS=fract(instanceMatrix[3].x*.137+instanceMatrix[3].z*.071); gl_Position=projectionMatrix*viewMatrix*w; }`,
-    fragmentShader: COMMON + (plain ? '' : INK) + `uniform sampler2D uMap; uniform sampler2DArray uTex; varying vec3 vN,vW,vT; varying vec2 vU,vP; varying float vK,vI,vS; varying float vM; void main(){ vec3 t=texture(uMap,vU).rgb;
+    fragmentShader: COMMON + (plain ? '' : INK) + `uniform sampler2D uMap; uniform sampler2DArray uTex; varying vec3 vN,vW,vT; varying vec2 vU,vP; varying float vK,vI,vS; varying float vM; void main(){
+      #ifdef THIN
+      { float dn=distance(vW,cameraPosition); if(dn<1.7&&h12(floor(gl_FragCoord.xy))>smoothstep(.75,1.7,dn))discard; } // a post or a trunk right at the lens melts away
+      #endif
+      vec3 t=texture(uMap,vU).rgb;
       #ifndef PLAIN
       vec2 f=fwidth(vP)*1.1; float pm=floor(vM+.5); if(pm>.5&&abs(vM-pm)<.02){ // painted planks, roof tiles, masonry and plaster; the picture is divided by its own mean, so the house keeps its colour
         vec4 pa=pm<1.5?vec4(152.,104.,68.,9.):pm>2.5&&pm<3.5?vec4(196.,200.,212.,22.):pm>4.5&&pm<5.5?vec4(168.,154.,134.,8.):pm>5.5&&pm<7.5?vec4(206.,198.,184.,29.):vec4(0.); if(pa.w>0.){ float sc=pm<1.5?2.2:pm<3.5?2.7:pm<5.5?2.8:5.2; vec2 pu=vP/sc+(pm<3.5?0.:vS*3.); vec3 p=textureGrad(uTex,vec3(pu,pa.w),dFdx(vP)/sc,dFdy(vP)/sc).rgb*255./pa.rgb; t*=pm<3.5&&pm>1.5?p*mix(1.,.94+.12*N(vP*.3,f*.3),1.):p; }
         else if(max(f.x,f.y)<.5) t*=drawn(pm,vP,f); }
       #endif
       { float L=dot(t,vec3(.30,.59,.11))*9.+.2,w=fwidth(L)*.8+.02; vec2 px=fwidth(vU)*2048.; if(vK>4.5||vM>.5&&vK<.5&&PAINTED){ float mg=1.-smoothstep(.35,1.1,max(px.x,px.y)),fl=floor(L),q=fl+smoothstep(.5-w,.5+w,L-fl); t*=mix(1.,clamp((q+.35)/(L+.15),.6,1.5),mg*.85); } } // close up the paint breaks into clean flat strokes instead of blur
-      vec3 n=normalize(vN),b=vK>.5&&vK<4.5?t*vT:calm(t*vT); float lit=smoothstep(-.02,.06,dot(n,uSun))*shadow(vW,n);
+      vec3 n=normalize(gl_FrontFacing?vN:-vN),b=vK>.5&&vK<4.5?t*vT:calm(t*vT); float lit=smoothstep(-.02,.06,dot(n,uSun))*shadow(vW,n);
       #ifndef PLAIN
       if((vK<.5||vK>4.5)&&abs(n.y)<.5){ float st=N(vec2(vP.x*.55+vS*7.,vP.y*.035),f*vec2(.55,.035)),bl=N(vP*.05+vS*3.,f*.05); b*=1.-.13*smoothstep(.50,.62,st)*(1.-smoothstep(.1,.4,max(f.x,f.y))); b*=mix(vec3(.88,.86,.84),vec3(1.08,1.05,1.),smoothstep(.36,.62,bl)); b*=mix(vec3(1.),vec3(.62,.60,.54),exp(-max(vW.y,0.)*1.5)); }
       #endif

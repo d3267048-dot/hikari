@@ -23,7 +23,7 @@ export function voxCollide(p, r, y, tall = 1.6) {
     for (let it = 0; it < 5; it++) {
       const i0 = Math.floor(u), j0 = Math.floor(v), c0 = cell(m, i0, j0); let bd = R, bu = 0, bv = 0;
       if (c0 >= 0 && bad(m, c0, lo, hi)) { // inside something: out through the nearest free column
-        let best = null; for (let q = 1; q < 9 && !best; q++) for (let a = -q; a <= q; a++) for (let b = -q; b <= q; b++) { if (Math.max(Math.abs(a), Math.abs(b)) !== q) continue; const k = cell(m, i0 + a, j0 + b); if (k >= 0 && bad(m, k, lo, hi)) continue; const d = Math.hypot(i0 + a + .5 - u, j0 + b + .5 - v); if (!best || d < best[0]) best = [d, i0 + a + .5, j0 + b + .5]; }
+        let best = null; for (let q = 1; q < 60 && !best; q++) for (let a = -q; a <= q; a++) for (let b = -q; b <= q; b += Math.abs(a) === q ? 1 : 2 * q) { const k = cell(m, i0 + a, j0 + b); if (k >= 0 && bad(m, k, lo, hi)) continue; const d = Math.hypot(i0 + a + .5 - u, j0 + b + .5 - v); if (!best || d < best[0]) best = [d, i0 + a + .5, j0 + b + .5]; }
         if (!best) break; u = best[1]; v = best[2]; moved = true; continue;
       }
       for (let i = Math.floor(u - R); i <= Math.floor(u + R); i++) for (let j = Math.floor(v - R); j <= Math.floor(v + R); j++) { const k = cell(m, i, j); if (k < 0 || !bad(m, k, lo, hi)) continue; const du = u - Math.max(i, Math.min(i + 1, u)), dv = v - Math.max(j, Math.min(j + 1, v)), d = Math.hypot(du, dv); if (d < bd && d > 1e-5) { bd = d; bu = du / d; bv = dv / d; } }
