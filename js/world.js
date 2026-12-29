@@ -1,7 +1,7 @@
 // The city: 9 x 9 blocks, every block one merged mesh. Same seed on every device, so nothing about it is sent over the network.
 import { ROOFS } from './roofs.js';
 import * as THREE from 'three';
-import { rng, clamp, hex, mul, smooth, TAU, loadPack, sees, sendInst } from './util.js';
+import { rng, clamp, hex, mul, smooth, TAU, loadPack, sees, sendInst, tidy } from './util.js';
 import { Grove, greenTexture, tileUV, T as TL } from './green.js';
 import { Props, propMat, geo as propGeo, addHouses, farCopy, boxOf, stand } from './props.js';
 import { Land, FarTown } from './land.js';

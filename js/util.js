@@ -51,3 +51,14 @@ export const sees = (dx, dz, r) => { const f = dx * eye.x + dz * eye.z; return f
 export function coarse(g, cell, Geo) { const p = g.attributes.position.array, ix = g.index.array, at = new Map(), rep = i => { const k = Math.round(p[i * 3] / cell) + ',' + Math.round(p[i * 3 + 1] / cell) + ',' + Math.round(p[i * 3 + 2] / cell); let j = at.get(k); if (j === undefined) at.set(k, j = i); return j; }, out = [], seen = new Set(); for (let i = 0; i < ix.length; i += 3) { const a = rep(ix[i]), b = rep(ix[i + 1]), c = rep(ix[i + 2]); if (a === b || b === c || a === c) continue; const k = [a, b, c].sort((x, y) => x - y).join(); if (!seen.has(k)) { seen.add(k); out.push(a, b, c); } } const f = new Geo(); for (const n in g.attributes) f.setAttribute(n, g.attributes[n]); f.setIndex(out); return f; }
 // share equal corners: a mesh without an index makes the chip do every corner again
 export function weld(g, names, Geo, Attr) { const A = names.map(n => g.attributes[n]), at = new Map(), pick = [], ix = [], src = g.index ? g.index.array : null, N = src ? src.length : A[0].count; for (let q = 0; q < N; q++) { const i = src ? src[q] : q; let k = ''; for (const a of A) for (let j = 0; j < a.itemSize; j++) k += Math.round(a.array[i * a.itemSize + j] * 2000) + ','; let v = at.get(k); if (v === undefined) { at.set(k, v = pick.length); pick.push(i); } ix.push(v); } const f = new Geo(); A.forEach((a, n) => { const o = new a.array.constructor(pick.length * a.itemSize); pick.forEach((i, v) => { for (let j = 0; j < a.itemSize; j++) o[v * a.itemSize + j] = a.array[i * a.itemSize + j]; }); f.setAttribute(names[n], new Attr(o, a.itemSize, a.normalized)); }); f.setIndex(ix); return f; }
+
+// The same triangles in a better order (Sander, Nehab, Barczak 2007): neighbours follow each other, so the chip works out every corner once instead of two or three times. The picture does not change.
+export function tidy(ix, n, K = 20) {
+  const T = ix.length / 3, live = new Uint32Array(n), off = new Uint32Array(n + 1), at = new Int32Array(n), done = new Uint8Array(T), out = new Uint32Array(ix.length), dead = [], N = []; for (const v of ix) live[v]++; for (let i = 0; i < n; i++) off[i + 1] = off[i] + live[i];
+  const adj = new Uint32Array(ix.length), p = off.slice(); for (let i = 0; i < ix.length; i++) adj[p[ix[i]]++] = i / 3 | 0;
+  let s = K + 1, o = 0, f = 0, cur = 0; while (f >= 0) { N.length = 0;
+    for (let k = off[f]; k < off[f + 1]; k++) { const t = adj[k]; if (done[t]) continue; done[t] = 1; for (let j = 0; j < 3; j++) { const v = ix[t * 3 + j]; out[o++] = v; dead.push(v); N.push(v); live[v]--; if (s - at[v] > K) at[v] = s++; } }
+    let b = -1, m = -1; for (const v of N) if (live[v]) { const q = s - at[v] + 2 * live[v] <= K ? s - at[v] : 0; if (q > m) { m = q; b = v; } }
+    while (b < 0 && dead.length) { const d = dead.pop(); if (live[d]) b = d; } if (b < 0) { while (cur < n && !live[cur]) cur++; if (cur < n) b = cur; } f = b; }
+  ix.set(out);
+}

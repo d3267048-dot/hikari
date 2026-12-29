@@ -731,11 +731,11 @@ function timed(f) { // measure one frame in twelve on the chip
   const gl = R.getContext(); tx ??= gl.getExtension('EXT_disjoint_timer_query_webgl2') || 0; if (!tx) return f(); if (tq?.wait) { if (gl.getQueryParameter(tq.q, gl.QUERY_RESULT_AVAILABLE)) { if (!gl.getParameter(tx.GPU_DISJOINT_EXT)) { const v = gl.getQueryParameter(tq.q, gl.QUERY_RESULT) / 1e6; gms = gms ? gms * .7 + v * .3 : v; } tq.wait = 0; } return f(); }
   if (frameN % 12 < 2) { tq ??= { q: gl.createQuery() }; gl.beginQuery(tx.TIME_ELAPSED_EXT, tq.q); f(); gl.endQuery(tx.TIME_ELAPSED_EXT); tq.wait = 1; } else f();
 }
-let choke = 0, idleN = 0; function adapt(ms) {
+let choke = 0, idleN = 0, tried = null, capped = false; function adapt(ms) {
   if (fpsOn) { fpsS += ms; fpsC++; if (fpsS > 500) { fpsE.textContent = Math.round(fpsC * 1000 / fpsS) + ' FPS'; fpsE.className = fpsC * 1000 / fpsS < 40 ? 'bad' : ''; fpsS = fpsC = 0; } }
   if (mine) return; if (ms > 300 && !document.hidden && document.hasFocus() && G.on && ms < 4000) { if (++choke > 3) { choke = 0; const q = { cine: 'high', max: 'high', high: 'med', med: 'low', low: 'eco' }[qn]; if (q) { setQ(q, true); toast('Графика «' + Q[q].n + '»: видеокарта не успевала'); } } } else if (ms < 120) choke = Math.max(0, choke - .1); /* pictures this slow come right before the driver gives up */
-  if (ms > 300 || document.hidden) { fpsA = fpsN = 0; return; } fpsA += ms; if (++fpsN < 45) return; const a = fpsA / fpsN; fpsA = fpsN = 0; const late = a > 18.6 && (tx === 0 || gms > 11.5);
-  if (late) { slow = 0; if (ease < EASE.length) setEase(ease + 1); else if (a > 36 && (tx === 0 || gms > 24) && qn !== 'low' && qn !== 'eco') { setQ({ cine: 'max', max: 'high', high: 'med', med: 'low' }[qn], true); toast('Графика «' + Q[qn].n + '», чтобы не тормозило'); } }
+  if (ms > 300 || document.hidden) { fpsA = fpsN = 0; return; } fpsA += ms; if (++fpsN < 45) return; const a = fpsA / fpsN; fpsA = fpsN = 0; if (tried) { const t = tried; tried = null; if (a > t.a * .88) { capped = true; setQ(t.q, true); setEase(EASE.length); return; } /* the browser or the battery holds the pace, not the picture: give the picture back */ toast('Графика «' + Q[qn].n + '», чтобы не тормозило'); } const late = a > 18.6 && (tx === 0 || gms > 11.5);
+  if (late) { slow = 0; if (ease < EASE.length) setEase(ease + 1); else if (a > (capped ? 36 : 21) && (tx === 0 || gms > (capped ? 24 : 13)) && qn !== 'low' && qn !== 'eco') { tried = { q: qn, a }; setQ({ cine: 'max', max: 'high', high: 'med', med: 'low' }[qn], true); return; } }
   else if (a < 17.6 && ++slow > 3) { slow = 0; if (ease && (!gms || gms < 9.5)) setEase(ease - 1); }
 }
 
@@ -803,7 +803,7 @@ const prog = (v, s) => { $('#load em').textContent = Math.round(v * 100) + '%'; 
 function blocked() { const d = $('#dead'), n = (store.get('nogl') || 0) + 1; store.set('nogl', n); d.hidden = false; d.querySelector('button').onclick = () => location.reload(); let t = 125; d.querySelector('b').textContent = 'Видеокарта отдыхает'; const p = d.querySelector('p'); if (n > 3) { store.set('nogl', 0); p.textContent = 'Браузер отключил 3D до перезапуска. Закрой все его окна, открой снова и зайди по ссылке. Прогресс сохранён.'; return; } const f = () => { p.textContent = `После сбоя браузер на пару минут отключает 3D. Запущу игру сам через ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}. Прогресс сохранён.`; if (t-- <= 0) location.reload(); }; f(); setInterval(f, 1000); }
 async function boot() {
   try {
-    THREE.ColorManagement.enabled = false; R = new THREE.WebGLRenderer({ canvas: $('#view'), antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance' }); store.set('nogl', 0); R.outputColorSpace = THREE.LinearSRGBColorSpace; guard(); cam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 1400); scene = new THREE.Scene(); scene.matrixWorldAutoUpdate = false;
+    THREE.ColorManagement.enabled = false; R = new THREE.WebGLRenderer({ canvas: $('#view'), antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance' }); store.set('nogl', 0); R.debug.checkShaderErrors = !!window.__manual; /* asking after every shader stops the game for a moment */ R.outputColorSpace = THREE.LinearSRGBColorSpace; guard(); cam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .1, 1400); scene = new THREE.Scene(); scene.matrixWorldAutoUpdate = false;
     // Resolve the startup texture budget before the atlases are built.
     const gpu = gpuName(); packs(R);
     gpuN = gpu; const safe = store.get('gfxA'); store.set('gfxA', null); if (Q[safe]) { mine = false; qn = safe; } quality.name = Q[qn] ? qn : autoQ(gpu);

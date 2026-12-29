@@ -1,6 +1,6 @@
 // Anime characters built in code: lofted body, painted face, real hair strands, 14-bone skeleton, procedural animation.
 import { gesture } from './emote.js'; import * as THREE from 'three';
-import { rng, clamp, hex, mul, TAU, lerp, damp, smooth, loadPack, coarse } from './util.js';
+import { rng, clamp, hex, mul, TAU, lerp, damp, smooth, loadPack, coarse, tidy } from './util.js';
 import { painted } from './props.js';
 import { packs, packed, pixels } from './bc.js';
 import { charMaterial, charOutline, carMaterial, V3 } from './gfx.js';
@@ -241,7 +241,8 @@ export async function loadHeroes(base = 'models/') {
     if (n === 'demon') { const c1 = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); c1.needsUpdate = true; cache[n] = { g, t: faceTexture(CAST.z0) }; rigs[n] = { J: j.J, off, c: c1 }; return; }
     cache[n] = { g, t: heroFace(n, j.face) }; rigs[n] = { J: j.J, off, c, fc: [...j.face.o, j.face.w] };
   }));
-  await folk; for (const [k, c] of Object.entries(await clips)) CLIP[k] = { ...c, k: Float32Array.from(c.k.flat()) };
+  await folk; { const seen = new Set(); for (const q of [...Object.values(cache), ...Object.values(BEAST)]) for (const g of [q.g, q.g?.lite, q.lite]) if (g?.index && !seen.has(g.index)) { seen.add(g.index); tidy(g.index.array, g.attributes.position.count); } }
+  for (const [k, c] of Object.entries(await clips)) CLIP[k] = { ...c, k: Float32Array.from(c.k.flat()) };
 }
 // Movements posed in Blender: hips, chest, head, arms and legs as angles, then the height and the step forward.
 const CLIP = {}, ROW = 44; function play(name, p, w, out) { const c = CLIP[name], x = c.loop ? ((p % 1) + 1) % 1 * c.n : clamp(p) * c.n, i = Math.floor(x), f = x - i, a = i * ROW, b = (c.loop ? (i + 1) % c.n : Math.min(i + 1, c.n)) * ROW, K = c.k; for (let q = 0; q < ROW; q++) { let e = K[b + q] - K[a + q]; if (c.loop && q < 39 && b < a) e -= Math.round(e / TAU) * TAU; out[q] += (K[a + q] + e * f) * w; } }
