@@ -41,8 +41,8 @@ vec3 fog(vec3 c,vec3 w){ vec3 d=w-cameraPosition; float l=length(d); d/=l; float
   c+=vec3(.20,.10,.028)*g*g*g*sunAir; return mix(c,fc,f);}
 // winter: c = lit colour, n = where the surface looks, lit = sun on it, k = how much may stay here
 vec3 snow(vec3 c,vec3 n,vec3 w,float lit,float k){ float S=max(uSnow,1.-smoothstep(uCold.z*.62,uCold.z,distance(w.xz,uCold.xy))); if(S<.01||w.y>120.)return c; float q=texture(uNoise,w.xz*.055).r*.65+texture(uNoise,w.xz*.33+w.y*.1).r*.35; float a=smoothstep(.40,.66,n.y+(q-.5)*.55)*smoothstep(.0,.22,q+k*.9-1.75+S*1.15)*smoothstep(.02,.30,k); float dr=texture(uNoise,w.xz*vec2(.021,.043)).r; vec3 s=mix(vec3(.74,.83,1.02),vec3(.90,.94,1.01),smoothstep(.40,.58,dr*.6+q*.4))*(mix(uGnd,uSky,.92)*1.10+uSunCol*lit*.60); return mix(c,s,a*min(1.,S*1.4)); }
-vec3 warm(vec3 w){ float d=length((w-uWarm.xyz)*vec3(1.,1.25,1.)); return vec3(1.,.60,.27)*uNight*uPw*.66*smoothstep(uWarm.w,uWarm.w*.25,d); }
-vec3 cityTint(vec3 w){ vec3 a=vec3(1.,.55,.25),b=vec3(1.,.42,.32),c=vec3(.28,.62,1.); float x=sin(w.x*.031+w.z*.017)*.5+.5,y=sin(w.z*.037-w.x*.011+2.)*.5+.5; return mix(mix(a,b,x*.7),c,y*.55);}
+vec3 warm(vec3 w){ if(uNight<.002)return vec3(0.); float d=length((w-uWarm.xyz)*vec3(1.,1.25,1.)); return vec3(1.,.60,.27)*uNight*uPw*.66*smoothstep(uWarm.w,uWarm.w*.25,d); }
+vec3 cityTint(vec3 w){ if(uNight<.002)return vec3(0.); /* by day nobody uses it */ vec3 a=vec3(1.,.55,.25),b=vec3(1.,.42,.32),c=vec3(.28,.62,1.); float x=sin(w.x*.031+w.z*.017)*.5+.5,y=sin(w.z*.037-w.x*.011+2.)*.5+.5; return mix(mix(a,b,x*.7),c,y*.55);}
 `;
 
 // Streets that bend and climb. The city is laid out on straight lines for the game itself; only the picture is curved:
@@ -59,7 +59,7 @@ const BEND = `uniform vec4 uBd,uCurve; uniform float uElevation; float hill(vec2
   #define BW(w) bend(w)
   #endif
   `;
-export const curved = s => /cameraPosition,1\.\)/.test(s) || !/viewMatrix\*/.test(s) ? s : BEND + s.replace(/projectionMatrix\*viewMatrix\*([^;]+);/g, 'projectionMatrix*viewMatrix*BW($1);').replace('viewMatrix*vec4(instanceMatrix[3].xyz,1.)', 'viewMatrix*bend(vec4(instanceMatrix[3].xyz,1.))');
+export const curved = s => !BA && !HA ? /=bend\(vec4/.test(s) ? 'vec4 bend(vec4 w){ return w; }\n' + s : s : /cameraPosition,1\.\)/.test(s) || !/viewMatrix\*/.test(s) ? s : BEND + s.replace(/projectionMatrix\*viewMatrix\*([^;]+);/g, 'projectionMatrix*viewMatrix*BW($1);').replace('viewMatrix*vec4(instanceMatrix[3].xyz,1.)', 'viewMatrix*bend(vec4(instanceMatrix[3].xyz,1.))');
 export const std = (o) => {
   o.vertexShader = curved(o.vertexShader);
   if (o.uniforms?.uBd && !o.uniforms.uCurve) {
