@@ -51,7 +51,7 @@ export const TALES = {
     new: { a: [[D, 'Весь двор в фонарях. Парень не соврал.', 'smile'], [V, 'Красиво. Давай постоим.']], b: [[V, 'Новая полицейская будка. И Рё с повязкой помощника.', 'shock'], [D, 'Гордый какой.', 'smile']] },
     idle: { a: ['Брат поправился. Говорит, хочет быть электриком.', 'Если какой-то погаснет, стукни по столбу. Но нежно.'], b: ['Я теперь помогаю офицеру. Он строгий, но пончики делит поровну.', 'Брат поправился. Спасибо вам.'] },
     gift: { a: ['Взять у Рё запасные детали', { scrap: 3, battery: 2 }, 'Рё отдал 3 детали и 2 батарейки'], b: ['Взять аптечку в будке', { med: 1, bomb: 1 }, 'В будке дали аптечку и световую бомбу'] } } };
-export const enroll = () => { for (const k in TALES) { const t = TALES[k], [x, z, f] = t.at; POI[k] = { x, y: 0, z, f }; IDLE[k] = t.wait; t.site = { n: t.n, x: 9e5, z: 9e5, ic: '💬', c: COLOR[k], k: 'place' }; SITES.push(t.site); } }; // a mark that is not needed waits far outside the map
+export const enroll = () => { for (const k in TALES) { const t = TALES[k], [x, z, f] = t.at; POI[k] = { x, y: 0, z, f }; IDLE[k] = t.wait; t.site = { n: t.n, x: 9e5, z: 9e5, ic: '話', c: COLOR[k], k: 'place' }; SITES.push(t.site); } }; // a mark that is not needed waits far outside the map
 
 const WALL = { x: -27.9, y: 2.33, z: -299.2, w: 9.2, h: 3.6 };
 export class Folk {
@@ -88,7 +88,7 @@ export class Folk {
   // ---------- every frame ----------
   update(dt, dyn) {
     const { X } = this, { P, M, G } = X.who(), N = X.npcs(); if (!P || !N.tetsuo) return; const day = G.hour > 6 && G.hour < 20.5, on = G.q >= FROM; let pin = null, pd = 95;
-    if (on && !G.folkT && !X.busy() && !G.fight && G.hour > 7) { G.folkT = 1; if (!Object.keys(this.d).length) X.toast('Жителям нужен совет. Ищи на карте знак 💬', 5200); }
+    if (on && !G.folkT && !X.busy() && !G.fight && G.hour > 7) { G.folkT = 1; if (!Object.keys(this.d).length) X.toast('Жителям нужен совет. Ищи на карте знак 話', 5200); }
     for (const k in TALES) {
       const t = TALES[k], o = this.of(k), c = this.seen(k), n = N[k], [x, z, f] = t.at, d = dist2(x, z, P.x, P.z), gone = k === 'jiro' && c === 'b', here = on && !gone && (day || t.job.k === 'fight' && o.s === 1 || c && k !== 'tetsuo'); t.site.x = on && (o.s < 3 || c) ? x : 9e5; t.site.z = on && (o.s < 3 || c) ? z : 9e5;
       const hk = here ? c || '-' : ''; if (n.on !== hk) { n.on = hk; const q = here ? this.stand(k, c, x, z, f) : [9e3, 9e3, 0]; const y = here ? groundAt(q[0], q[1], 1.5) : 0; Object.assign(POI[k], { x: q[0], z: q[1], y, f: q[2] }); Object.assign(n, { x: q[0], z: q[1], y, r: q[2], f: q[2], fly: null }); n.a.g.position.set(n.x, y, n.z); n.a.g.visible = false; }

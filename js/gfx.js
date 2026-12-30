@@ -522,7 +522,7 @@ export function setTime(h) {
 
 // ---------- painted textures ----------
 // pictures painted by hand; a layer whose picture did not arrive keeps the drawn one
-const ART = {}; export const loadArt = () => Promise.all(['grass', 'dirt', 'asphalt', 'stone', 'wood', 'tile', 'rock', 'needles', 'plaster'].map(n => fetch('models/tex/' + n + '.webp').then(r => r.blob()).then(b => createImageBitmap(b)).then(b => { ART[n] = b; }).catch(() => {})));
+const ART = {}; export const loadArt = () => Promise.all(['grass', 'dirt', 'asphalt', 'stone', 'wood', 'tile', 'rock', 'needles', 'plaster'].map(n => fetch('models/tex/' + n + '.webp' + (window.VER || '')).then(r => r.blob()).then(b => createImageBitmap(b)).then(b => { ART[n] = b; }).catch(() => {})));
 export function makeTextures(renderer, onStep) {
   const Z = quality.compact ? 1 : 2, SZ = S * Z; // drawn on a 512 grid, painted at 512 or 1024
   const mk = () => { const c = document.createElement('canvas'); c.width = c.height = SZ; const x = c.getContext('2d', { willReadFrequently: true }); x.scale(Z, Z); return x; };

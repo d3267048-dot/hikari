@@ -7,7 +7,7 @@ import { solid, SITES } from './world.js';
 import { Actor, Body, w1, dressing, weapon } from './chars.js';
 
 const HY = 300, C = v => hex(v), W = w1(0);
-export const HALLS = [[29, -82], [-3, -24], [64, 51], [-51, 98]]; export const markHalls = () => { for (const [x, z] of HALLS) SITES.push({ n: 'Игровой зал «Пиксель»', x, z, ic: '🕹️', c: '#4a3aa8', k: 'hall' }); };
+export const HALLS = [[29, -82], [-3, -24], [64, 51], [-51, 98]]; export const markHalls = () => { for (const [x, z] of HALLS) SITES.push({ n: 'Игровой зал «Пиксель»', x, z, ic: '遊', c: '#4a3aa8', k: 'hall' }); };
 // size: half width, depth to the back wall and to the door. s: solid pieces x, z, w, d, h
 const DEF = {
   cafe: { n: 'Лапшичная', w: 5, z0: -4, z1: 3.6, wall: 0xe8cfa0, low: 0x7a4428, floor: [0x9a6238, 0x8a5430], sky: [1.0, .86, .66], door: -3.2, at: [0, -.55], host: 'ped8' },

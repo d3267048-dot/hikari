@@ -25,6 +25,7 @@ function loops() {
 }
 export const COLS = [0xe8e4dc, 0xc83a34, 0x3a6ab0, 0x2c2c34, 0x8ab0a8, 0xe0b048, 0x7a7e88, 0x4a7a58, 0xd8885c, 0x5a2a9a, 0xe0508e, 0x14141a, 0x1fa2a8, 0xff7a1a, 0xb8e03a, 0xd9b04a].map(h => new THREE.Color(...hex(h))); const TAXI = new THREE.Color(...hex(0xf0b820)), V = 9, CAP = 110, KINDS = ['sedan', 'kei', 'taxi', 'coupe', 'super', 'superF', 'van', 'police'], SUPER = 4, POLICE_ = 7, HOT = [1, 5, 2, 8, 0, 3]; // super: Demid's own model, superF: its light copy for the distance
 // Straight + semicircle = nine blocks. Keep the two axes half a block apart.
+const STEP = .56; // as high as a foot goes without a jump
 const LANE = 2.8, LEG = 2 * HALF, STRAIGHT = LEG - Math.PI * LANE;
 const posMod = (x, length) => ((x % length) + length) % length;
 export const POLICE = POLICE_;
@@ -227,6 +228,14 @@ export class Cars {
     const near = q => Math.abs(q.x - c.x) < 5 && Math.abs(q.z - c.z) < 5 && Math.abs((q.y || 0) - (c.y || 0)) < 1.6; for (const q of this.list) if (q !== c && !q.off && near(q)) this.bang(c, q, dt); for (const s of this.slots) if (s.on && near(s) && this.touch(c, s)) { const q = this.free(s); if (q) this.bang(c, q, dt); }
     c.v = c.vx * Math.sin(c.r) + c.vz * Math.cos(c.r);
   }
+  // the real outline of a body, measured on its model: half width, back, front, height
+  shape(k) { const S = this.shapes ||= []; if (S[k]) return S[k]; const g = this.im[k].m.geometry; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox, v = k === 1 || k === 6; return S[k] = [Math.max(-b.min.x, b.max.x) - .06, b.min.z, b.max.z, b.max.y, v ? 1 : .66]; }
+  lid(c, f) { const [, b, e, h, low] = this.shape(c.kind); return (c.y || 0) + (f > b * .72 && f < e * .34 ? h : h * low); }
+  // puts a walking body out of every car it touches; one that stands on the bonnet or the roof stays there
+  keep(p, r, y, tall = 1.6) { let hit = false; for (const c of this.near) { const dx = p.x - c.x, dz = p.z - c.z; if (dx * dx + dz * dz > 11 || c.off) continue; const [w, b, e] = this.shape(c.kind), s = Math.sin(c.r), k = Math.cos(c.r), f = dx * s + dz * k, l = dx * k - dz * s; if (y > this.lid(c, clamp(f, b, e)) - STEP || y + tall < (c.y || 0) + .15) continue;
+    const u = clamp(l, -w, w), v = clamp(f, b, e), d = Math.hypot(l - u, f - v); if (d >= r) continue; let L = l, F = f; if (d > 1e-4) { L = u + (l - u) / d * r; F = v + (f - v) / d * r; } else { const a = w - Math.abs(l), q = Math.min(f - b, e - f); if (a < q) L = (Math.sign(l) || 1) * (w + r); else F = f - b < e - f ? b - r : e + r; } p.x = c.x + L * k + F * s; p.z = c.z - L * s + F * k; hit = true; } return hit; }
+  // the car under these feet: its top and its speed
+  top(x, z, y) { for (const c of this.near) { const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > 9 || c.off) continue; const [w, b, e] = this.shape(c.kind), s = Math.sin(c.r), k = Math.cos(c.r), f = dx * s + dz * k, l = dx * k - dz * s; if (Math.abs(l) > w + .1 || f < b - .1 || f > e + .1) continue; const h = this.lid(c, f); if (y < h - STEP) continue; const v = c.id === undefined ? V * c.sp : c.v || 0; return { c, y: h, vx: s * v, vz: k * v }; } return null; }
   touch(c, q) { for (const o of [OFF, -OFF]) for (const u of [OFF, -OFF]) if (dist2(c.x + Math.sin(c.r) * o, c.z + Math.cos(c.r) * o, q.x + Math.sin(q.r) * u, q.z + Math.cos(q.r) * u) < RAD * 2) return true; return false; }
   bang(c, q) { // two cars; one steered by the friend's computer is met as a wall that moves
     const far = q.drv === 'mate', s1 = Math.sin(c.r), k1 = Math.cos(c.r), s2 = Math.sin(q.r), k2 = Math.cos(q.r); let bx = 0, bz = 0, best = RAD * 2, O = 0, W = 0; for (const o of [OFF, -OFF]) for (const u of [OFF, -OFF]) { const dx = c.x + s1 * o - q.x - s2 * u, dz = c.z + k1 * o - q.z - k2 * u, d = Math.hypot(dx, dz); if (d < best && d > 1e-3) { best = d; bx = dx / d; bz = dz / d; O = o; W = u; } } if (best >= RAD * 2) return;

@@ -7,8 +7,9 @@ import { collide, groundAt } from './world.js';
 // ---------- a person knocked off their feet; o has x, y, z, r ----------
 export const launch = (o, vx, vz, rest = 1.1) => { const v = Math.hypot(vx, vz); o.r = Math.atan2(-vx, -vz); o.fly = { vx, vz, vy: clamp(2.6 + v * .16, 3, 7.5), a: 0, s: -clamp(v * .42, 2.5, 9), t: 0, lie: 0, rest, up: 0 }; };
 // one step; true while the person is still flying or lying
+let solid = collide; export const setSolid = f => { solid = f; };
 export function tumble(o, dt) {
-  const f = o.fly; f.t += dt; const p = { x: o.x + f.vx * dt, z: o.z + f.vz * dt }, ax = p.x, az = p.z; if (collide(p, .32, o.y, .8)) { const nx = p.x - ax, nz = p.z - az, l = Math.hypot(nx, nz); if (l > 1e-4) { const d = (f.vx * nx + f.vz * nz) / l; if (d < 0) { f.vx -= 1.35 * d * nx / l; f.vz -= 1.35 * d * nz / l; } } } o.x = p.x; o.z = p.z;
+  const f = o.fly; f.t += dt; const p = { x: o.x + f.vx * dt, z: o.z + f.vz * dt }, ax = p.x, az = p.z; if (solid(p, .32, o.y, .8)) { const nx = p.x - ax, nz = p.z - az, l = Math.hypot(nx, nz); if (l > 1e-4) { const d = (f.vx * nx + f.vz * nz) / l; if (d < 0) { f.vx -= 1.35 * d * nx / l; f.vz -= 1.35 * d * nz / l; } } } o.x = p.x; o.z = p.z;
   const g = groundAt(o.x, o.z, o.y + .1); f.vy -= 17 * dt; o.y += f.vy * dt; let land = 0;
   if (o.y <= g) { o.y = g; land = -f.vy; f.vy = land > 3.5 ? land * .3 : 0; const k = Math.exp(-4.2 * dt); f.vx *= k; f.vz *= k; const full = Math.round(f.a / TAU) * TAU; f.a += (full - f.a) * (1 - Math.exp(-14 * dt)); if (Math.hypot(f.vx, f.vz) < .6 && !f.vy) f.lie += dt; } else f.a += f.s * dt;
   f.land = land > 3.5 ? land : 0; if (f.lie > f.rest || f.t > 7) { o.fly = null; return false; } return true;

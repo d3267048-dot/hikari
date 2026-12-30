@@ -1,4 +1,4 @@
-@font-face{font-family:Dela;src:url(../fonts/dela.woff2)}
+@font-face{font-family:Dela;src:url(../fonts/dela2.woff2)}
 @font-face{font-family:Han;src:url(../fonts/han.woff2)}
 @font-face{font-family:Maru;font-weight:500;font-display:swap;src:url(../fonts/mplus-latin-500.woff2)}
 @font-face{font-family:Maru;font-weight:500;font-display:swap;src:url(../fonts/mplus-cyrillic-500.woff2);unicode-range:U+0400-04FF,U+2116}
@@ -209,7 +209,7 @@ body.duel #stat,body.duel #quest,body.duel #mapw,body.duel #mini,body.duel #cloc
 
 /* painted icons, one sheet of six by three */
 .ic{display:inline-block;width:24px;height:24px;flex:none;background:url(../models/tex/ui.webp) calc(var(--x)*20%) calc(var(--y)*50%)/600% 300%}.ln .ic{width:22px;height:22px;margin:-4px -4px -4px -5px;filter:drop-shadow(0 1px 0 #0a1226)}
-#tools div{position:relative;padding-left:50px;text-align:left}#tools .pi{position:absolute;left:5px;top:50%;width:40px;height:40px;translate:0 -50%;display:grid;place-items:center;font-size:28px;line-height:1;filter:drop-shadow(0 2px 0 #0a1226)}#tools .pi .ic,#tools .pi img{width:40px;height:40px}
+#tools div{position:relative;padding-left:50px;text-align:left}#tools .pi{font-family:Dela,sans-serif;color:#f2b632;position:absolute;left:5px;top:50%;width:40px;height:40px;translate:0 -50%;display:grid;place-items:center;font-size:28px;line-height:1;filter:drop-shadow(0 2px 0 #0a1226)}#tools .pi .ic,#tools .pi img{width:40px;height:40px}
 .it b.pic{display:grid;grid-template-columns:38px auto;align-items:center;gap:4px;font-size:18px}.it b.pic .ic{width:38px;height:38px}.it b.pic>span{font-size:27px;line-height:38px;text-align:center}.it:has(>b.pic){grid-template-columns:66px minmax(0,1fr) auto!important}
 body.duel #tI,body.duel #tK,body.duel #tB{display:none!important}
 body:has(#seals:not([hidden])) #touch,body:has(#seals:not([hidden])) #pow{visibility:hidden}.touch #seals button span{font-size:11px;letter-spacing:-.02em;max-width:100%;text-align:center}.touch #seals button{display:grid;justify-items:center;align-content:center;padding:0;overflow:visible}

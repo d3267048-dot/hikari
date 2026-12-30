@@ -36,5 +36,5 @@ export function crane(ctx) {
   for (let i = 0; i < 90; i++) { const a = i * 2.3999, d = 60 + (i % 10) * 4.6, u = Math.sin(a) * d, v = Math.cos(a) * d, x = X + u, z = Z + v; if (u > 40 && Math.abs(v) < 13 || u > 58 && Math.abs(v) < 26 || u < -52 && Math.abs(v) < 16 || W.busy(x, z, 4)) continue; W.add(['pine', 'deep5', 'maple1', 'cedar'][i % 4], x, z, 1.1 + R() * .7, { brk: 1 }); }
   for (const [u, v, up] of [[44.4, 41.6, 8.8], [16, -42.8, 8.98], [-44, 9.5, T], [31, -33, 0], [-20, -18, 0]]) { loot.push({ x: X + u, z: Z + v, y: y + up, k: 'chest', r: R() * 6, o: 0 }); solid(X + u, Z + v, .8, .8, .7, y + up); }
   for (const [k, u, v, r, o] of [['chat', 30.6, -8, .4, { a: 9, b: 4 }], ['chat', 16, 8.6, 1.4, { a: 10, b: 2 }], ['chat', 43.6, 5.6, 2, { a: 12, b: 1 }], ['chat', 4, 19.4, 0, { a: 11, b: 5 }], ['chat', -23.4, -8.6, 1, { a: 3, b: 8 }]]) stand(k, X + u, y, Z + v, r, o);
-  SITES.push({ n: 'Деревня Журавля', x: X + 2, z: Z, ic: '🏯', c: '#b8402c', k: 'place', id: 'ring' });
+  SITES.push({ n: 'Деревня Журавля', x: X + 2, z: Z, ic: '城', c: '#b8402c', k: 'place', id: 'ring' });
 }

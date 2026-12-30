@@ -54,7 +54,7 @@ export function drawWorld(size, city) { // size in pixels; city(g, t, k) paints 
   for (const d of DECK) { g.strokeStyle = d.k === 'pier' ? '#8a5a3a' : '#c23a2c'; g.lineWidth = Math.max(2, d.w * 2 * k); g.beginPath(); g.moveTo(t(d.x - d.ux * d.l), t(d.z - d.uz * d.l)); g.lineTo(t(d.x + d.ux * d.l), t(d.z + d.uz * d.l)); g.stroke(); }
   g.strokeStyle = '#eef8ff'; g.lineWidth = 5 * k; g.beginPath(); g.moveTo(t(FALL.x - 8), t(FALL.z + 4)); g.lineTo(t(FALL.x + 8), t(FALL.z + 4)); g.stroke(); city(g, t, k, tree); return { c, k, t };
 }
-export function icon(g, x, y, s, r) { g.fillStyle = '#fff8ea'; g.strokeStyle = s.c; g.lineWidth = r * .24; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#2a1424'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${r * 1.1}px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`; g.fillText(s.ic, x, y + r * .08); g.textBaseline = 'alphabetic'; }
+export function icon(g, x, y, s, r) { g.fillStyle = s.c; g.strokeStyle = '#fff8ea'; g.lineWidth = r * .18; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#fff8ea'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${r * 1.15}px Dela, sans-serif`; g.fillText(s.ic, x, y + r * .06); g.textBaseline = 'alphabetic'; } // a seal: one sign on its own colour
 export function pin(g, x, y, col, r = 9) { g.fillStyle = col; g.strokeStyle = '#2a1424'; g.lineWidth = r * .28; g.beginPath(); g.arc(x, y - r * 1.5, r, Math.PI * .82, Math.PI * .18); g.lineTo(x, y); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#fff8ea'; g.beginPath(); g.arc(x, y - r * 1.5, r * .36, 0, 7); g.fill(); }
 
 // the painted map: the real world photographed from above at a slant (bake.py), so high things lean north by F metres per metre
@@ -91,6 +91,7 @@ export class Atlas {
     const r=clamp(6+s*3,7,13), dots=[], labels=[];
     if(st.goal)taken.push([X(st.goal.x),Q(st.goal.x,st.goal.z)-22,55]);
     for(const o of [...SITES].sort((a,b)=>(a.k==='shop')-(b.k==='shop'))){
+      if(st.early&&o.k==='job')continue;
       const x=X(o.x),y=Q(o.x,o.z);
       if(x<-20||y<-20||x>w+20||y>h+20)continue;
       if(dots.some(([u,v])=>Math.hypot(x-u,y-v)<2*r+4))continue;
