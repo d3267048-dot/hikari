@@ -58,7 +58,7 @@ export function icon(g, x, y, s, r) { g.fillStyle = '#fff8ea'; g.strokeStyle = s
 export function pin(g, x, y, col, r = 9) { g.fillStyle = col; g.strokeStyle = '#2a1424'; g.lineWidth = r * .28; g.beginPath(); g.arc(x, y - r * 1.5, r, Math.PI * .82, Math.PI * .18); g.lineTo(x, y); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#fff8ea'; g.beginPath(); g.arc(x, y - r * 1.5, r * .36, 0, 7); g.fill(); }
 
 // the painted map: the real world photographed from above at a slant (bake.py), so high things lean north by F metres per metre
-export const F = .62; export async function loadMap(size, plain) { try { const r = await fetch('models/atlas.webp' + (window.VER || '')); if (!r.ok) throw 0; const b = await createImageBitmap(await r.blob(), size ? { resizeWidth: size, resizeHeight: size, resizeQuality: 'high' } : undefined), k = b.width / (END - O); return { c: b, k, t: v => (v - O) * k, F }; } catch { return plain(); } }
+export const F = .62; export async function loadMap(size, plain, lo = '') { try { const r = await fetch(`models/${lo}atlas.webp` + (lo ? '' : window.VER || '')); if (!r.ok) throw 0; const b = await createImageBitmap(await r.blob(), size ? { resizeWidth: size, resizeHeight: size, resizeQuality: 'high' } : undefined), k = b.width / (END - O); return { c: b, k, t: v => (v - O) * k, F }; } catch { return plain(); } }
 // full-screen sheet; d: { map, state(), toggle(x, z, r, colour), clear() }
 export class Atlas {
   constructor(d) {

@@ -12,7 +12,7 @@ export const MAS = [
   { n: 'Хомура', t: 'кузнец огня', body: 'sho', sc: 1.1, w: 'magma', hp: 980, dmg: 11, c: '#ff9a4a', tech: ['fire', 'bolt'], gift: 'fire', gn: 'Дыхание вулкана', at: [13.4, -10.2, -.9], hi: ['Меч закаляют огнём. Человека тоже.', 'Хорошая сталь. Бык, Кролик, Обезьяна, и выдыхай!'] },
   { n: 'Цуру', t: 'хранитель Журавля', body: 'ron', sc: 1.1, w: 'katana', hp: 1400, dmg: 13, c: '#ffd86a', tech: ['orb', 'twin', 'fire', 'bolt'], gift: null, at: [-12.6, 1.4, 1.57], hi: ['Сначала победи троих моих учеников. Потом поговорим.', 'Журавль стоит на одной ноге и не падает. Теперь ты знаешь почему.'] }];
 export const RIV = {}; MAS.forEach((m, i) => RIV['rv' + i] = { hp: m.hp, dmg: m.dmg, v: 6.6, r: 1.75, wind: .16, rv: i }); for (const i of [1, 3]) RIV['rvc' + i] = { hp: 12, dmg: 5, v: 5.8, r: 1.7, wind: .4, copy: i };
-export const STS = ['rise', 'chase', 'claw', 'hurt', 'stun', 'die', 'slam', 'cast', 'dash', 'leap', 'b0', 'b1', 'b2', 'b3', 'guard', 'hop', 'sl', 'bolt', 'bdash', 'fire', 'orb', 'odash', 'wait', 'clash', 'down', 'up', 'bow'];
+export const STS = ['rise', 'chase', 'claw', 'hurt', 'stun', 'die', 'slam', 'cast', 'dash', 'leap', 'b0', 'b1', 'b2', 'b3', 'guard', 'hop', 'sl', 'bolt', 'bdash', 'fire', 'orb', 'odash', 'wait', 'clash', 'down', 'up', 'bow', 'fly', 'lie', 'aim', 'ram'];
 const BL = [['b0', .36], ['b1', .38], ['b2', .46], ['b3', .72]], CLIPS = [['pjb', 'pcr', 'mhk', 'rhK'], ['fA1', 'mhk', 'dgs', 'hurK'], ['sA', 'sB', 'sE', 'sD'], ['sA', 'sB', 'sC', 'sE']], REST = ['nid', 'bF', 'swI', 'swI'], dress = i => { const m = MAS[i], a = new Actor(m.body); a.scale = m.sc; a.g.scale.setScalar(m.sc); if (m.w) a.hold(m.w); return a; };
 export class Arena {
   constructor(scene, X, flip, jut) {

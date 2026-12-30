@@ -213,7 +213,7 @@ export function buildingMaterial(tex, plain, art, thing, thin = thing) { // thin
       { float L=dot(t,vec3(.30,.59,.11))*9.+.2,w=fwidth(L)*.8+.02; vec2 px=fwidth(vU)*2048.; if(vK>4.5||vM>.5&&vK<.5&&PAINTED){ float mg=1.-smoothstep(.35,1.1,max(px.x,px.y)),fl=floor(L),q=fl+smoothstep(.5-w,.5+w,L-fl); t*=mix(1.,clamp((q+.35)/(L+.15),.6,1.5),mg*.85); } } // close up the paint breaks into clean flat strokes instead of blur
       vec3 n=normalize(gl_FrontFacing?vN:-vN),b=vK>.5&&vK<4.5?t*vT:calm(t*vT); float du=dot(n,uSun),lit=(smoothstep(.0,.035,du)*.84+smoothstep(.50,.535,du)*.22)*shadow(vW,n); /* three flat tones: shade, light, full sun */
       #ifndef PLAIN
-      if((vK<.5||vK>4.5)&&abs(n.y)<.5){ float st=N(vec2(vP.x*.55+vS*7.,vP.y*.035),f*vec2(.55,.035)),bl=N(vP*.05+vS*3.,f*.05); b*=1.-.13*smoothstep(.50,.62,st)*(1.-smoothstep(.1,.4,max(f.x,f.y))); b*=mix(vec3(.88,.86,.84),vec3(1.08,1.05,1.),smoothstep(.36,.62,bl)); b*=mix(vec3(1.),vec3(.62,.60,.54),exp(-max(vW.y,0.)*1.5)); }
+      float dz=distance(vW,cameraPosition),fd=1.-smoothstep(62.,88.,dz); if((vK<.5||vK>4.5)&&abs(n.y)<.5){ if(fd>0.){ float st=N(vec2(vP.x*.55+vS*7.,vP.y*.035),f*vec2(.55,.035)),bl=N(vP*.05+vS*3.,f*.05); b*=1.-.13*fd*smoothstep(.50,.62,st)*(1.-smoothstep(.1,.4,max(f.x,f.y))); b*=mix(vec3(.98,.955,.92),mix(vec3(.88,.86,.84),vec3(1.08,1.05,1.),smoothstep(.36,.62,bl)),fd); } else b*=vec3(.98,.955,.92); /* streaks nobody can see from afar are not worked out */ b*=mix(vec3(1.),vec3(.62,.60,.54),exp(-max(vW.y,0.)*1.5)); }
       #endif
       #ifndef PLAIN
       { bool up=abs(n.y)>.5; vec3 ag=texture(uTex,vec3(up?vW.xz*.167:vec2(vW.x+vW.z,vW.y)*.167+vS*3.7,${AGED}.)).rgb*2.; float w=vK>4.5?.6:vK>.5?0.:pm>5.5&&pm<7.5?1.:pm>2.5&&pm<5.5?.65:pm>.5&&pm<2.5?.45:pm>9.5&&pm<10.5?0.:.6;

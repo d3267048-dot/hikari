@@ -30,6 +30,14 @@ let can = null; export const packs = r => can ??= !!(r && r.getContext().getExte
 const set = (t, m, o) => { t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = o.repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = o.aniso || 4; t.needsUpdate = true; t.onUpdate = () => { for (const q of m) q.data = null; t.onUpdate = null; }; return t; };
 // data: rows from the bottom up, as the chip wants them
 export async function packed(data, w, h, o = {}) { const m = await pack(data, w, h, !!o.alpha); return set(new THREE.CompressedTexture(m, w, h, o.alpha ? THREE.RGBA_S3TC_DXT5_Format : THREE.RGB_S3TC_DXT1_Format), m, o); }
+// Slow internet: the city opens with small pictures (models/lo), the full ones follow once the menu is on the screen. What the device already keeps is taken whole at once.
+const queue = []; export const later = f => queue.push(f);
+export async function runLater() { const go = async () => { for (let f; (f = queue.shift());) try { await f(); } catch { /* the small one stays */ } }; await Promise.all([go(), go()]); }
+export async function twice(url, make) {
+  let have = false; try { have = !!await caches.match(new URL(url, location.href).href); } catch { /* no store here */ } if (have) return make(url);
+  let t; try { t = await make(url.replace('models/', 'models/lo/').replace(/\?.*/, '')); } catch { return make(url); }
+  later(async () => { const q = await make(url); t.dispose(); if (q.mipmaps?.length) t.mipmaps = q.mipmaps; t.image = q.image; t.onUpdate = q.onUpdate ? () => { q.onUpdate?.(); t.onUpdate = null; } : null; t.needsUpdate = true; }); return t;
+}
 // layers come one by one, so that a big city never lies in memory twice
 export function layers(w, h, o = {}) { const L = []; return { add: d => L.push(pack(d, w, h, !!o.alpha)), done: async () => { const R = await Promise.all(L), n = R.length, m = R[0].map((q, k) => { const s = q.data.length, d = new Uint8Array(s * n); for (let i = 0; i < n; i++) { d.set(R[i][k].data, i * s); R[i][k].data = null; } return { data: d, width: q.width, height: q.height }; }); return set(new THREE.CompressedArrayTexture(m, w, h, n, o.alpha ? THREE.RGBA_S3TC_DXT5_Format : THREE.RGB_S3TC_DXT1_Format), m, o); } }; }
 export function pixels(src, w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.translate(0, h); g.scale(1, -1); g.drawImage(src, 0, 0, w, h); const d = new Uint8Array(g.getImageData(0, 0, w, h).data.buffer); c.width = c.height = 1; return d; }
