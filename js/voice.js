@@ -10,7 +10,7 @@ export function speak(ac, out, who, text) {
 }
 // a short cry in a fight: one of the recorded takes, never the same twice in a row
 const last = {}; export function cry(ac, out, who, k, v) {
-  if (!on || !list || !ac) return; const l = [1, 2, 3, 4].map(i => `${who}|@${k}${i}`).filter(q => list[q]); if (!l.length) return; const w = l.length > 1 ? l.filter(q => q !== last[who + k]) : l, id = last[who + k] = w[Math.random() * w.length | 0], q = list[id];
+  if (!on || !list || !ac) return; const l = (/\d$/.test(k) ? [''] : k === 'ult' ? [1] : [1, 2, 3, 4]).map(i => `${who}|@${k}${i}`).filter(q => list[q]); if (!l.length) return; const w = l.length > 1 ? l.filter(q => q !== last[who + k]) : l, id = last[who + k] = w[Math.random() * w.length | 0], q = list[id];
   const go = b => { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = v * 1.1; s.connect(g); g.connect(out); s.start(); }; if (memo.has(id)) go(memo.get(id)); else ac.decodeAudioData(bytes.slice(q[0], q[0] + q[1]), b => { memo.set(id, b); go(b); }, () => {});
 }
 export const talking = () => !!cur;
