@@ -759,14 +759,36 @@ export function cullKit(w, cam, dist, near = 48) {
 }
 const byDistance = (a,b) => a.d-b.d;
 export function cullWorld(w, cam, dist, lines) { for (const c of w.chunks) { const d = Math.max(Math.abs(c.x - cam.x), Math.abs(c.z - cam.z)); const v = d < dist * 1.15 + 40; c.m.visible = v && !c.hid; c.lines.visible = v && lines && d < 130; if (c.fol) c.fol.visible = d < 210; for (const g of c.grass) { const s = g.geometry.boundingSphere; g.visible = d < 110 && Math.hypot(s.center.x - cam.x, s.center.z - cam.z) < 66 + s.radius; } } }
-export function nearestLamps(x, y, z) { let best = null, bs = 0; for (const l of lamps) { const dx = l.x - x; if (dx < -14 || dx > 14) continue; const dz = l.z - z; if (dz < -14 || dz > 14) continue; const dy = Math.min(l.y, 6) - y, d = Math.sqrt(dx * dx + dy * dy + dz * dz), s = Math.max(0, 1 - d / 13); if (s > bs) { bs = s; best = [dx / d, dy / d, dz / d, l.c]; } } return best && { s: bs, d: best, c: best[3] }; }
+const lampBox = new Map(), lampKey = (x, z) => Math.floor(x / 14) * 4096 + Math.floor(z / 14); let lampN = 0; // lamps by squares of 14 m: only the nine around are looked at
+export function nearestLamps(x, y, z) { for (; lampN < lamps.length; lampN++) { const l = lamps[lampN], k = lampKey(l.x, l.z); if (lampBox.has(k)) lampBox.get(k).push(l); else lampBox.set(k, [l]); }
+  let best = null, bs = 0; for (let i = -14; i < 15; i += 14) for (let j = -14; j < 15; j += 14) for (const l of lampBox.get(lampKey(x + i, z + j)) || []) { const dx = l.x - x; if (dx < -14 || dx > 14) continue; const dz = l.z - z; if (dz < -14 || dz > 14) continue; const dy = Math.min(l.y, 6) - y, d = Math.sqrt(dx * dx + dy * dy + dz * dz), s = Math.max(0, 1 - d / 13); if (s > bs) { bs = s; best = [dx / d, dy / d, dz / d, l.c]; } } return best && { s: bs, d: best, c: best[3] }; }
 
 // How much sky every spot of the city sees, how high the walls around it stand, and how close something touches the ground.
 // Baked once at the start, so lanes, corners and the ground under things are shaded on any graphics setting.
 function openness() {
   const S = 736, O2 = -368, n = S * S, H = new Float32Array(n), T = new Float32Array(n), out = new Uint8Array(n * 4); for (const s of solids) { if (s.y0 < -.5 || s.y1 < .3 || s.air) continue; const w = s.x1 - s.x0, d = s.z1 - s.z0, big = w > 1.4 && d > 1.4; const x0 = Math.max(0, s.x0 - O2), x1 = Math.min(S, s.x1 - O2), z0 = Math.max(0, s.z0 - O2), z1 = Math.min(S, s.z1 - O2); for (let j = Math.floor(z0); j < z1; j++) for (let i = Math.floor(x0); i < x1; i++) { const c = Math.max(0, Math.min(i + 1, x1) - Math.max(i, x0)) * Math.max(0, Math.min(j + 1, z1) - Math.max(j, z0)), k = j * S + i; T[k] = Math.min(1, T[k] + c * (big ? 1 : .8)); if (big && c > .45 && s.y1 > H[k]) H[k] = s.y1; } }
   const D = [], st = [1.6, 3.2, 5.5, 9, 15]; for (let a = 0; a < 8; a++) { const t = a / 8 * TAU + .2; D.push(st.map(r => [Math.round(Math.cos(t) * r), Math.round(Math.sin(t) * r), Math.hypot(Math.round(Math.cos(t) * r), Math.round(Math.sin(t) * r))])); } // eight ways to look, five steps each
-  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const k = j * S + i, h0 = Math.min(H[k], 6); let v = 0, top = 0; for (const d of D) { let m = 0; for (const [x, z, r] of d) { const a = i + x, b = j + z; if (a < 0 || b < 0 || a >= S || b >= S) continue; const h = H[b * S + a]; if (h > top) top = h; const e = (h - h0) / r; if (e > m) m = e; } v += 1 / (1 + m * m); } out[k * 4] = v / 8 * 255; out[k * 4 + 1] = Math.min(1, top / 24) * 255; }
+  for (let j = 0; j < S; j++) {
+    const row = j * S;
+    for (let i = 0; i < S; i++) {
+      const k = row + i, h0 = H[k] > 6 ? 6 : H[k];
+      let v = 0, top = 0;
+      for (let di = 0; di < 8; di++) {
+        const d = D[di]; let m = 0;
+        for (let si = 0; si < 5; si++) {
+          const st = d[si], a = i + st[0], b = j + st[1];
+          if (a >= 0 && b >= 0 && a < S && b < S) {
+            const h = H[b * S + a];
+            if (h > top) top = h;
+            const e = (h - h0) / st[2];
+            if (e > m) m = e;
+          }
+        }
+        v += 1 / (1 + m * m);
+      }
+      out[k * 4] = v * 31.875; out[k * 4 + 1] = Math.min(1, top / 24) * 255;
+    }
+  }
   for (let j = 1; j < S - 1; j++) for (let i = 1; i < S - 1; i++) { const k = j * S + i; out[k * 4 + 2] = Math.min(1, (T[k] * 4 + (T[k - 1] + T[k + 1] + T[k - S] + T[k + S]) * 2 + T[k - S - 1] + T[k - S + 1] + T[k + S - 1] + T[k + S + 1]) / 12) * 255; }
   const t = new THREE.DataTexture(out, S, S); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }

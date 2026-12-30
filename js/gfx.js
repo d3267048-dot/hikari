@@ -368,7 +368,7 @@ export function charMaterial(own) {
         { float dl=(1.-smoothstep(.12,.42,uSun.y))*(1.-smoothstep(.6,1.,uNight)); if(dl>.01){ vec3 sd=normalize(vec3(uSun.x,.18,uSun.z)); c+=uGlow*vec3(1.1,.78,.60)*dl*smoothstep(.54,.62,1.-max(dot(n,vd),0.))*smoothstep(.05,.35,dot(n,sd))*(.35+.65*smoothstep(-.2,.7,dot(-vd,sd))); } }
         if(uGhost>.5){ float w=textureLod(uNoise,vW.xy*.35+vec2(0.,-uTime*.12),0.).r; c=mix(vec3(.018,.012,.035),vec3(.13,.05,.24),smoothstep(.45,.7,w)); c+=rim*vec3(.62,.22,1.)*(.7+.5*w); if(e>0.)c=mix(c,b*1.3+vec3(.5,.2,.9)*.25,min(e,1.)); }
         else if(uGhost>.2){ c+=rim*vec3(.25,.5,.18)*uNight; if(e>0.)c=mix(c,uDis>0.?vec3(.6,1.1,.35):b*1.7,min(e,1.)); }
-        if(vF>1.5&&vF<2.5&&vU.x<-.5)c=b*1.35; if(uIce>.01){ float l=dot(c,vec3(.34,.5,.16)),w=textureLod(uNoise,vL.xy*.8+vL.z*.5,0.).r; vec3 ic=mix(vec3(.07,.17,.40),vec3(.82,.95,1.08),smoothstep(.02,.60,l*(.8+.5*w)))*(1.-.35*uNight)+rim*vec3(.35,.75,1.15)+vec3(.10,.28,.46)*smoothstep(.52,.60,w)*.8; c=mix(c,ic,uIce*.86); } c=mix(c,uFlC,uFlash); gl_FragColor=vec4(fog(c,vW),1.); }`,
+        if(vF>1.5&&vF<2.5&&vU.x<-.5)c=b*1.35; if(uIce>.01){ float l=dot(c,vec3(.34,.5,.16)),w=textureLod(uNoise,vL.xy*.8+vL.z*.5,0.).r; vec3 ic=mix(vec3(.07,.17,.40),vec3(.82,.95,1.08),smoothstep(.02,.60,l*(.8+.5*w)))*(1.-.35*uNight)+rim*vec3(.35,.75,1.15)+vec3(.10,.28,.46)*smoothstep(.52,.60,w)*.8; c=mix(c,ic,uIce*.86); } if(uArt>.5&&uGhost<.05){ float lm=dot(c,vec3(.299,.587,.114)),st=lm*7.,q=(floor(st)+smoothstep(.36,.64,fract(st)))/7.; c*=mix(1.,(q+.05)/(lm+.05),.75); } /* light on people lies in flat steps, as bright as before */ c=mix(c,uFlC,uFlash); gl_FragColor=vec4(fog(c,vW),1.); }`,
   });
 }
 export function charOutline(own) {
