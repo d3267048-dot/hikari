@@ -23,7 +23,7 @@ export class Stage {
   look(f, dt) { if (this.cams) return; const { P } = this.X, o = f === P ? this.who && this.who !== P ? this.who : this.npc || this.X.M : this.who && this.who !== f ? this.who : P; if (o) f.r = dampAng(f.r, Math.atan2(o.x - f.x, o.z - f.z), 9, dt); }
   shot() { // first a wide view, then close views of whoever speaks
     if (this.cams) { const c = this.cams[this.n % 5 === 1 ? 0 : this.by[this.key] ?? 0]; [this.p, this.l, this.f] = c; return; }
-    const { P, rayHit } = this.X, s = this.who || P, h = a => (a.a?.scale || 1) * 1.52; let ox, oz, k, tx, ty, tz;
+    const { P, rayHit } = this.X, s = this.who || P, h = a => (a.a?.scale || 1) * (a.a?.o.hy || 1.52); let ox, oz, k, tx, ty, tz;
     const free = (x, y, z, dx, dy, dz, d) => Math.min(d, Math.max(.5, rayHit(x, y, z, dx, dy, dz, d + .3) - .3));
     const listener = s === P ? this.npc || this.X.M || P : P, a = Math.atan2(listener.x - s.x, listener.z - s.z);
     if ((this.n === 1 && s !== this.npc) || this.n % 6 === 0) { tx = this.c.x; tz = this.c.z; ty = P.y + 1.25; let best = -1; for (const e of [1.57, -1.57, 1.1, -1.1, .6, -.6, 2.2, -2.2]) { const q = this.a + e, d = free(tx, ty, tz, Math.sin(q), .16, Math.cos(q), 4.4); if (d > best + .4) { best = d; ox = Math.sin(q); oz = Math.cos(q); } } k = best; this.f = 46; this.p = [tx + ox * k, ty + .16 * k, tz + oz * k]; this.l = [tx, ty, tz]; }
