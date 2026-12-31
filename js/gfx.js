@@ -79,7 +79,7 @@ export function setBend(x, z) {
 }
 export function bendPoint(v) { const { x: X, y: Z, z: s, w: h } = U.uBd.value; if (!s) return v; let q = v.x - X, r = v.z - Z; const k = Math.min(1, REACH / Math.max(1, Math.hypot(q, r))); q *= k; r *= k; const a = bow(X + q, Z + r), b = U.uCurve.value; v.y += (hill(X + q, Z + r) - U.uElevation.value) * h; v.x += s * (a[0] - b.x - b.z * r); v.z += s * (a[1] - b.y - b.w * q); return v; }
 
-export function worldMaterial() {
+export function worldMaterial(cloth) { // cloth alone may step aside for the hero: a discard in the shader of the whole town would slow every wall
   return std({
     uniforms: U, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
     vertexShader: `attribute vec3 color; attribute vec2 aL; uniform float uTime; varying vec3 vC,vN,vW; varying vec2 vU; varying float vL,vK;
@@ -95,7 +95,7 @@ export function worldMaterial() {
         }
         gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
     fragmentShader: COMMON + `uniform sampler2DArray uTex; varying vec3 vC,vN,vW; varying vec2 vU; varying float vL,vK;
-      void main(){ float l=floor(vL+.5),k=floor(vK+.5); if(k>5.5&&k<8.5&&VEIL(vW))discard; vec4 t=texture(uTex,vec3(vU,l)); vec3 n=normalize(vN); bool st=k==2.&&l>.5&&l<3.5; vec4 cob=texture(uTex,vec3(vW.xz*.2,1.)); cob.rgb*=vec3(.86,.88,.92); if(st)t.rgb=l>1.5?mix(cob.rgb,t.rgb*1.02,t.a*.93):cob.rgb; // paint lies on the stones of the street
+      void main(){ float l=floor(vL+.5),k=floor(vK+.5); ${cloth ? 'if(VEIL(vW))discard;' : ''} vec4 t=texture(uTex,vec3(vU,l)); vec3 n=normalize(vN); bool st=k==2.&&l>.5&&l<3.5; vec4 cob=texture(uTex,vec3(vW.xz*.2,1.)); cob.rgb*=vec3(.86,.88,.92); if(st)t.rgb=l>1.5?mix(cob.rgb,t.rgb*1.02,t.a*.93):cob.rgb; // paint lies on the stones of the street
         vec2 aq=n.y>.8?vW.xz*.111:vec2(abs(n.x)>abs(n.z)?vW.z:vW.x,vW.y)*.167; vec3 ag=texture(uTex,vec3(aq,n.y>.8?${AGED+1}.:${AGED}.)).rgb*2.; float hard=l<5.5||l>7.5&&l<8.5?1.:l>9.5?.75:.35; vec3 b=k>2.5?t.rgb*vC:calm(t.rgb*vC); if(n.y>.8){ float mv=textureLod(uNoise,vW.xz*.013,0.).r,mw=textureLod(uNoise,vW.xz*.047+.3,0.).r; b*=mix(vec3(.86,.85,.84),vec3(1.09,1.07,1.03),smoothstep(.34,.66,mv*.6+mw*.4)); } else { b*=1.-.22*exp(-max(vW.y,0.)*1.1); { b*=mix(vec3(.92,.93,1.),vec3(1.05,1.02,.95),smoothstep(.0,8.,vW.y)); } } if(k<2.5)b*=mix(vec3(1.),ag,hard); if(hard>.9&&n.y>.8)b=mix(vec3(dot(b,vec3(.34,.52,.14)))*vec3(1.06,1.,.88),b,.66); vec2 gx=dFdx(vW.xz),gy=dFdy(vW.xz);
         if(vW.y<-.02&&abs(n.y)<.6){ float q=(vW.x+vW.z),ny=textureLod(uNoise,vec2(q*.09,.37),0.).r,h=vW.y+1.4; float line=.30+ny*.55+.05*sin(uTime*.9+q*.7); b=mix(b,b*vec3(.46,.50,.50),1.-smoothstep(line-.10,line+.06,h)); b=mix(b,vec3(.30,.40,.20)*(.7+ny*.6),.55*smoothstep(.50,.62,textureLod(uNoise,vec2(q*.31,h*.5),0.).r)*(1.-smoothstep(.0,.55,h))); b+=smoothstep(line+.05,line+.02,h)*smoothstep(line-.02,line+.01,h)*.07; } // the canal wall stays wet above the water, with a green edge
         vec3 vd=normalize(cameraPosition-vW);
@@ -449,7 +449,7 @@ export class GlowBatch {
         if(ty<.5){ w=iPos+(rt*q.x+up*q.y)*s+dc/d*min(.5,d*.2); }
         else if(ty<1.5){ w=iPos+vec3(q.x,0.,-q.y)*s; }
         else if(ty<2.5){ vec2 a=dc.xz; float D=max(length(a),.01); a/=D; float R=D*iP.z/(iP.z+max(dc.y,.3)); vec2 p=iPos.xz+a*R*(1.+q.y*.6)+vec2(-a.y,a.x)*q.x*s*(.35+R*.02); w=vec3(p.x,iPos.y,p.y); k*=smoothstep(90.,18.,D)*min(1.,4./iP.z)*.85; }
-        else if(ty<3.5){ w=iPos+(rt*q.x+up*q.y)*s; }
+        else if(ty<3.5){ w=iPos+(rt*q.x+up*q.y)*min(s,d*.10); } // a spark at the lens stays a spark
         else if(ty>5.5){ float a=uTime*(1.3+fract(iP.z)*1.4)+iP.z,b2=uTime*.9+iP.z*2.3; vec3 e1=vec3(cos(a),sin(a)*.5,sin(a)*.86),e2=normalize(cross(e1,vec3(sin(b2),cos(b2),.4))); w=iPos+(e1*q.x*.62+e2*q.y)*s; float lt=abs(dot(cross(e1,e2),uSun)); float bk=pow(max(dot(-dc/d,uSun),0.),4.); c.rgb*=.72+.28*smoothstep(.2,.6,lt)+bk*.5*(1.-uNight); }
         else { w=iPos+vec3(q.x,0.,-q.y)*s; }
         float f=exp(-pow(d*uFogD,1.6)); c.rgb*=k*f; if(ty>4.5&&ty<5.5)c=vec4(0.,0.,0.,iCol.x*f);

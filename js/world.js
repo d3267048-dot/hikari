@@ -74,10 +74,10 @@ class Geo {
     const { p, n, u, c, l } = this, I = this.i, out = [], mid = new Map(), M2 = max * max, half = (a, b) => { const k = a < b ? a * 4194304 + b : b * 4194304 + a; let m = mid.get(k); if (m === undefined) { m = p.length / 3; mid.set(k, m); for (let q = 0; q < 3; q++) { p.push((p[a * 3 + q] + p[b * 3 + q]) / 2); n.push((n[a * 3 + q] + n[b * 3 + q]) / 2); c.push((c[a * 3 + q] + c[b * 3 + q]) / 2); } u.push((u[a * 2] + u[b * 2]) / 2, (u[a * 2 + 1] + u[b * 2 + 1]) / 2); l.push(l[a * 2], l[a * 2 + 1]); } return m; }, len = (a, b) => (p[a * 3] - p[b * 3]) ** 2 + (p[a * 3 + 2] - p[b * 3 + 2]) ** 2, st = [];
     for (let i = 0; i < I.length; i += 3) { st.push([I[i], I[i + 1], I[i + 2]]); while (st.length) { const [a, b, d] = st.pop(), x = len(a, b), y = len(b, d), z = len(d, a), w = Math.max(x, y, z); if (w <= M2) out.push(a, b, d); else if (w === x) { const m = half(a, b); st.push([a, m, d], [m, b, d]); } else if (w === y) { const m = half(b, d); st.push([a, b, m], [a, m, d]); } else { const m = half(d, a); st.push([a, b, m], [m, b, d]); } } } this.i = out;
   }
-  mesh(mat) { this.fine();
+  mesh(mat, cloth) { this.fine();
     const g = new THREE.BufferGeometry(); const n8 = new Int8Array(this.n.length); this.n.forEach((v, i) => n8[i] = Math.round(clamp(v, -1, 1) * 127)); const c8 = new Uint8Array(this.c.length); this.c.forEach((v, i) => c8[i] = clamp(v) * 255);
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(n8, 3, true)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.setAttribute('color', new THREE.BufferAttribute(c8, 3, true)); g.setAttribute('aL', new THREE.BufferAttribute(new Uint8Array(this.l), 2)); g.setIndex(this.i);
-    const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; m.layers.enable(1); return m;
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(n8, 3, true)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.setAttribute('color', new THREE.BufferAttribute(c8, 3, true)); g.setAttribute('aL', new THREE.BufferAttribute(new Uint8Array(this.l), 2)); const hang = []; if (cloth) { const L = this.l, rest = []; for (let i = 0; i < this.i.length; i += 3) { const k = L[this.i[i] * 2 + 1]; (k > 5 && k < 9 ? hang : rest).push(this.i[i], this.i[i + 1], this.i[i + 2]); } this.i = rest; } g.setIndex(this.i);
+    const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; m.layers.enable(1); if (hang.length) { const q = new THREE.BufferGeometry(); for (const n in g.attributes) q.setAttribute(n, g.attributes[n]); q.setIndex(hang); const b = new THREE.Box3(), v = new THREE.Vector3(); for (const i of hang) b.expandByPoint(v.fromArray(this.p, i * 3)); q.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); q.boundingSphere.radius += .5; const c = new THREE.Mesh(q, cloth); c.matrixAutoUpdate = false; c.renderOrder = -6; c.layers.enable(1); m.add(c); } return m;
   }
 }
 class Leaves {
@@ -210,7 +210,7 @@ function townShops(kit, light, grove) {
 export function buildWorld(scene, renderer, kit, onStep) {
   LIVE = false; shape(); SHOPS.length = SITES.length = 0;
   const signTex = signTexture(renderer); // also fills SIGN, which the block builders use
-  const R = rng(20261), G = new THREE.Group(), wm = worldMaterial(), lm = lineMaterial(), leaf = greenTexture(renderer), fm = foliageMaterial(leaf), grove = new Grove(leaf), signs = { p: [], n: [], u: [], c: [], i: [] }, chunks = [], wires = [];
+  const R = rng(20261), G = new THREE.Group(), wm = worldMaterial(), wc = worldMaterial(1), lm = lineMaterial(), leaf = greenTexture(renderer), fm = foliageMaterial(leaf), grove = new Grove(leaf), signs = { p: [], n: [], u: [], c: [], i: [] }, chunks = [], wires = [];
   // boxes on the walls and roofs, and what sticks out of the houses at the height of a person: [x, z, width, depth, top, bottom]
   const BOXED = { acA: [.12, .22, 1.1, .5, 1.1, -.28], acB: [.12, .22, 1.16, .5, 1.68, -.28], acC: [.12, .22, 1.94, .5, 1.1, -.28], pipes: [.9, .24, 2.17, .5, 3.6], ventA: [0, 0, .8, .8, 1], chimA: [0, 0, .7, .7, 1.4] };
   const JUT = {"old1":[[-4.04,5.2,0.72,0.8,0.55],[4.16,5.28,0.8,0.8,0.75]],"old2":[[-4.8,5.44,0.8,0.8,0.55],[4.88,5.52,0.8,0.8,0.75]],"old3":[[-3.52,5.2,0.8,0.8,0.55],[3.68,5.28,0.8,0.8,0.75]],"old4":[[-5.52,5.44,0.8,0.8,0.55],[5.68,5.52,0.8,0.8,0.75]],"old5":[[-4.04,5.2,0.72,0.8,0.55],[4.16,5.28,0.8,0.8,0.75]],"old6":[[-4.52,5.44,0.72,0.8,0.55],[4.64,5.52,0.8,0.8,0.75]],"mid4":[[-4.88,6.52,1.76,0.56,2.1]],"tall1":[[-5.92,7.04,1.76,0.64,2.1]],"dzA":[[-2.16,6.68,1.6,0.56,0.95],[1.84,6.6,2.08,0.4,2.1]],"dzB":[[-2.92,-4.6,2.8,0.4,2.1]],"dzC":[[1.76,4.68,1.44,0.72,0.94]],"cafeA":[[-3.64,4.64,0.88,0.64,1.57]],"terrace":[[4.88,5.68,1.28,2.08,2.1]],"towerA":[[-2.2,4.8,1.68,0.8,1.0]],"hsL":[[6.08,-0.28,0.32,4.24,2.1]]};
@@ -658,7 +658,7 @@ props.add('trainA', X - 19.6, .32, Z + 28.2); props.add('trainB', X, .32, Z + 28
 
     street(X, Z, D, key); things(X, Z, D, key);
     green(X, Z, D, key);
-    const m = g.mesh(wm), sph = V3(X, 12, Z); m.renderOrder = -6; m.geometry.computeBoundingSphere(); G.add(m); const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(g.ln, 3)); const lines = new THREE.LineSegments(lg, lm); lines.matrixAutoUpdate = false; lines.renderOrder = 2; G.add(lines); let fol = null, grass = []; if (lv.p.length) { const q = lv.mesh(fm, X, Z); fol = q.big; grass = q.small; for (const o of [fol, ...grass]) o && G.add(o); } chunks.push({ m, lines, fol, grass, x: X, z: Z, c: sph }); onStep && onStep((j * N + i) / (N * N));
+    const m = g.mesh(wm, wc), sph = V3(X, 12, Z); m.renderOrder = -6; m.geometry.computeBoundingSphere(); G.add(m); const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(g.ln, 3)); const lines = new THREE.LineSegments(lg, lm); lines.matrixAutoUpdate = false; lines.renderOrder = 2; G.add(lines); let fol = null, grass = []; if (lv.p.length) { const q = lv.mesh(fm, X, Z); fol = q.big; grass = q.small; for (const o of [fol, ...grass]) o && G.add(o); } chunks.push({ m, lines, fol, grass, x: X, z: Z, c: sph }); onStep && onStep((j * N + i) / (N * N));
   }
   R.at(SEEDS[N * N]);
   // land rim, sea and canal water

@@ -1,5 +1,6 @@
 // The second helping: everything added on top of the finished game hangs on the hooks below, so that game.js only calls them.
 import * as THREE from 'three';
+import { NewYear } from './newyear.js';
 import { geo, propMat } from './props.js';
 import { Rubble } from './rubble.js';
 import { Elements } from './element.js';
@@ -22,7 +23,7 @@ import { Dojo } from './dojo.js';
 // a handful of models from the kit that belong to one feature: [[name, x, y, z, turn, size, colour], ...]
 export function bunch(l, scene, own) { const by = {}, g = new THREE.Group(), M = new THREE.Matrix4(), S = new THREE.Vector3(), C = new THREE.Color(); for (const q of l) (by[q[0]] ??= []).push(q); for (const k in by) { const m = new THREE.InstancedMesh(geo[k], own || propMat(), by[k].length); by[k].forEach(([, x, y, z, r = 0, s = 1, c = [1, 1, 1]], i) => { M.makeRotationY(r).scale(Array.isArray(s) ? S.set(...s) : S.setScalar(s)).setPosition(x, y, z); m.setMatrixAt(i, M); m.setColorAt(i, C.setRGB(...c)); }); m.frustumCulled = false; m.renderOrder = -6.5; m.layers.enable(3); m.userData.k = k; g.add(m); } scene?.add(g); return g; }
 export class More {
-  constructor(scene, X) { this.X = X; X.more = this; this.bunch = bunch; cloth(scene); this.flip = new Flip(scene); this.l = [this.jutsu = new Jutsu(scene, X, this.flip), this.arena = new Arena(scene, X, this.flip, this.jutsu), this.rubble = new Rubble(scene, X), this.elem = new Elements(X), this.tower = new Tower(scene, X), this.emote = new Emotes(X), this.sheet = new Sheet(X), this.decor = new Decor(scene, X), this.crew = new Crew(scene, X), this.mount = new Mount(X), this.metro = new Metro(scene, X), this.rope = new Rope(scene, X), this.cook = new Cook(X), this.cuts = new Cuts(scene, X), this.folk = new Folk(scene, X), this.dojo = new Dojo(X)]; }
+  constructor(scene, X) { this.X = X; X.more = this; this.bunch = bunch; cloth(scene); this.flip = new Flip(scene); this.l = [this.jutsu = new Jutsu(scene, X, this.flip), this.arena = new Arena(scene, X, this.flip, this.jutsu), this.rubble = new Rubble(scene, X), this.elem = new Elements(X), this.tower = new Tower(scene, X), this.emote = new Emotes(X), this.sheet = new Sheet(X), this.decor = new Decor(scene, X), this.crew = new Crew(scene, X), this.mount = new Mount(X), this.metro = new Metro(scene, X), this.rope = new Rope(scene, X), this.cook = new Cook(X), this.cuts = new Cuts(scene, X), this.folk = new Folk(scene, X), this.dojo = new Dojo(X), this.ny = new NewYear(scene, X, bunch)]; }
   get d() { return this.X.who().G.more ??= {}; } // kept in the save, shared with the friend
   get hard() { return !!this.d.hard; }
   // ---------- hooks ----------
