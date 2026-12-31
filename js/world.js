@@ -125,7 +125,7 @@ export const floorAt = (x, z, y = 1e3) => inCity(x, z) ? inCanal(x, z) ? -3 : si
 export const districtName = (x, z) => inCity(x, z) ? DNAME[districtAt(x, z)] : region(x, z);
 let LIVE = false; // once the town stands, houses are felt by their own shape and not by a box
 export const ceilAt = (x, z, y) => { let g = LIVE ? voxCeil(x, z, y) : 99; near(x, z, x, z, s => { if (!s.vx && !s.hull && x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1 && s.y0 > y + .7 && s.y0 < g) g = s.y0; }); nearSlopes(x, z, s => { const t = slope1(s, x, z); if (t > y + .85 && t - .15 < g && y < s.y) g = t - .15; }); return g; };
-export const wallHit = (x, y, z, dx, dy, dz, max) => LIVE ? voxRay(x, y, z, dx, dy, dz, rayHit(x, y, z, dx, dy, dz, max, 0, 1)) : rayHit(x, y, z, dx, dy, dz, max);
+export const wallHit = (x, y, z, dx, dy, dz, max, thick = 0) => LIVE ? voxRay(x, y, z, dx, dy, dz, rayHit(x, y, z, dx, dy, dz, max, thick, 1)) : rayHit(x, y, z, dx, dy, dz, max);
 export function groundAt(x, z, y) { let g = floorAt(x, z, y); if (LIVE) g = Math.max(g, voxGround(x, z, y)); near(x, z, x, z, s => { if (LIVE && s.vx) return; if (!(x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1)) return; if (s.rf?.q.lod) { if (y + .8 < eave(s)) return; const t = roofY(s, x, z); if (t <= y + .8 && t > g) g = t; } else if (s.y1 <= y + .5 && s.y1 > g) g = s.y1; }); nearSlopes(x, z, s => { const t = slope1(s, x, z); if (t <= y + .8 && t > g) g = t; }); return g; }
 // the real roof over a house: heights of its model on a grid, made when somebody first gets up there
 const RC = .4;
