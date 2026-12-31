@@ -19,7 +19,9 @@ export const U = {
 export const COMMON = /* glsl */`
 float lum0(vec3 c){ return dot(c,vec3(.33)); }
 uniform vec3 uSun,uSunL,uSunCol,uSky,uGnd,uFog,uGlow; uniform float uTime,uFogD,uNight,uShOn,uWet,uShS,uRain,uPw,uSnow; uniform vec3 uCold; uniform vec4 uWarm; uniform highp sampler2DShadow uShMap; uniform sampler2D uNoise,uAo; uniform mat4 uShMat;
-float h12(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+uniform vec3 uMe; float h12(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+#define VEIL(w) (h12(floor(gl_FragCoord.xy))<veil(w)*1.02) // cloth and signs step aside when they hang between the lens and the hero
+float veil(vec3 w){ vec3 e=uMe+vec3(0.,1.1,0.)-cameraPosition,q=w-cameraPosition; float L=length(e); e/=L; float al=dot(q,e); return step(L,14.)*max((1.-smoothstep(.8,1.5,length(q-e*al)))*step(al,L-.4),1.-smoothstep(1.2,2.4,length(q))); }
 float cloudy(vec3 w){ float q=textureLod(uNoise,(w.xz-uSun.xz*w.y/max(uSun.y,.2))*.0019+uTime*vec2(.0035,.0016),1.).r; return 1.-.62*uShOn*smoothstep(.545,.585,q); }
 float inTun(vec3 w){ return step(abs(w.x+540.),5.4)*step(w.z,-78.5)*step(-164.5,w.z)*step(w.y,11.5); } // inside the road tunnel
 float shadow(vec3 w,vec3 n){ if(inTun(w)>.5)return smoothstep(-90.,-78.5,w.z)*.25; if(uShOn<.01)return 1.;
@@ -93,7 +95,7 @@ export function worldMaterial() {
         }
         gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
     fragmentShader: COMMON + `uniform sampler2DArray uTex; varying vec3 vC,vN,vW; varying vec2 vU; varying float vL,vK;
-      void main(){ float l=floor(vL+.5),k=floor(vK+.5); vec4 t=texture(uTex,vec3(vU,l)); vec3 n=normalize(vN); bool st=k==2.&&l>.5&&l<3.5; vec4 cob=texture(uTex,vec3(vW.xz*.2,1.)); cob.rgb*=vec3(.86,.88,.92); if(st)t.rgb=l>1.5?mix(cob.rgb,t.rgb*1.02,t.a*.93):cob.rgb; // paint lies on the stones of the street
+      void main(){ float l=floor(vL+.5),k=floor(vK+.5); if(k>5.5&&k<8.5&&VEIL(vW))discard; vec4 t=texture(uTex,vec3(vU,l)); vec3 n=normalize(vN); bool st=k==2.&&l>.5&&l<3.5; vec4 cob=texture(uTex,vec3(vW.xz*.2,1.)); cob.rgb*=vec3(.86,.88,.92); if(st)t.rgb=l>1.5?mix(cob.rgb,t.rgb*1.02,t.a*.93):cob.rgb; // paint lies on the stones of the street
         vec2 aq=n.y>.8?vW.xz*.111:vec2(abs(n.x)>abs(n.z)?vW.z:vW.x,vW.y)*.167; vec3 ag=texture(uTex,vec3(aq,n.y>.8?${AGED+1}.:${AGED}.)).rgb*2.; float hard=l<5.5||l>7.5&&l<8.5?1.:l>9.5?.75:.35; vec3 b=k>2.5?t.rgb*vC:calm(t.rgb*vC); if(n.y>.8){ float mv=textureLod(uNoise,vW.xz*.013,0.).r,mw=textureLod(uNoise,vW.xz*.047+.3,0.).r; b*=mix(vec3(.86,.85,.84),vec3(1.09,1.07,1.03),smoothstep(.34,.66,mv*.6+mw*.4)); } else { b*=1.-.22*exp(-max(vW.y,0.)*1.1); { b*=mix(vec3(.92,.93,1.),vec3(1.05,1.02,.95),smoothstep(.0,8.,vW.y)); } } if(k<2.5)b*=mix(vec3(1.),ag,hard); if(hard>.9&&n.y>.8)b=mix(vec3(dot(b,vec3(.34,.52,.14)))*vec3(1.06,1.,.88),b,.66); vec2 gx=dFdx(vW.xz),gy=dFdy(vW.xz);
         if(vW.y<-.02&&abs(n.y)<.6){ float q=(vW.x+vW.z),ny=textureLod(uNoise,vec2(q*.09,.37),0.).r,h=vW.y+1.4; float line=.30+ny*.55+.05*sin(uTime*.9+q*.7); b=mix(b,b*vec3(.46,.50,.50),1.-smoothstep(line-.10,line+.06,h)); b=mix(b,vec3(.30,.40,.20)*(.7+ny*.6),.55*smoothstep(.50,.62,textureLod(uNoise,vec2(q*.31,h*.5),0.).r)*(1.-smoothstep(.0,.55,h))); b+=smoothstep(line+.05,line+.02,h)*smoothstep(line-.02,line+.01,h)*.07; } // the canal wall stays wet above the water, with a green edge
         vec3 vd=normalize(cameraPosition-vW);
@@ -249,7 +251,7 @@ export function foliageMaterial(tex, dk) {
         vC=color; vN=normal; vec3 p=position; float h=uv.y>.5&&uv.x>.5?step(.02,fract(uv.y*2.))*.9*fract(uv.y*2.):clamp(p.y*.3,0.,1.2); if(uv.y>.5&&uv.x>.5){ vG=1.; p.y-=h*.8*smoothstep(48.,66.,distance(p.xz,cameraPosition.xz)); vec2 d=p.xz-uMe.xz; float l=length(d); p.xz+=d/(l+.01)*smoothstep(1.1,.2,l)*h*.55; p.y-=smoothstep(1.,.1,l)*h*.22; } p=sway(p,h);
       #endif
       vW=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
-    fragmentShader: COMMON + `uniform sampler2D uLeaf; uniform vec3 uMe; varying vec3 vC,vN,vW; varying vec2 vU; varying float vG;
+    fragmentShader: COMMON + `uniform sampler2D uLeaf; varying vec3 vC,vN,vW; varying vec2 vU; varying float vG;
       void main(){ vec4 t=texture(uLeaf,vU); float ds=distance(vW,cameraPosition); if(t.a<mix(.5,.2,smoothstep(12.,70.,ds)))discard; if(ds<16.){ vec3 e=uMe+vec3(0.,1.1,0.)-cameraPosition; float L=length(e); e/=L; vec3 q=vW-cameraPosition; float al=dot(q,e); float rr=length(q-e*al); float cut=max(1.-smoothstep(.7,1.9,rr+max(al-L+.6,0.)*4.),1.-smoothstep(1.2,2.6,ds))*step(L,14.)*(1.-vG); if(cut>.02&&smoothstep(.30,.70,textureLod(uNoise,vW.xz*.21+vW.y*vec2(.17,-.13),0.).r)<cut*1.05)discard; } vec3 n=normalize(vN); vec3 b=vC*t.rgb*1.1;
         float d=dot(n,uSun),sh=shadow(vW+n*.25,n); float planes=d+(t.g-.72)*.50;
         float lit=(.17+.51*smoothstep(-.08,.05,planes)+.32*smoothstep(.50,.63,planes))*mix(.36,1.,sh);
@@ -291,7 +293,7 @@ export function signMaterial(tex) {
   return std({
     uniforms: { ...U, uSign: tex.isTexture ? { value: tex } : tex },
     vertexShader: `attribute vec3 color; varying vec3 vC,vN,vW; varying vec2 vU; void main(){ vC=color; vN=normal; vU=uv; vW=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
-    fragmentShader: COMMON + `uniform sampler2D uSign; varying vec3 vC,vN,vW; varying vec2 vU; void main(){ vec3 t=texture(uSign,vU).rgb; vec3 n=normalize(vN);
+    fragmentShader: COMMON + `uniform sampler2D uSign; varying vec3 vC,vN,vW; varying vec2 vU; void main(){ if(VEIL(vW))discard; vec3 t=texture(uSign,vU).rgb; vec3 n=normalize(vN);
       vec3 c=t*(mix(uGnd,uSky,n.y*.5+.5)+uSunCol*smoothstep(-.1,.4,dot(n,uSun))); float fl=vC.x<.06?step(.25,fract(sin(floor(uTime*9.)+vC.y*50.)*43758.5)):1.;
       c=mix(c,t*1.45*fl*mix(.12,1.,uPw)+.02,uNight); gl_FragColor=vec4(fog(c,vW*1.),1.); }`,
   });

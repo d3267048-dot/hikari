@@ -63,21 +63,129 @@ export const F = .62; export async function loadMap(size, plain, lo = '') { try 
 export class Atlas {
   constructor(d) {
     this.d = d; this.e = document.querySelector('#map'); this.c = this.e.querySelector('canvas'); this.g = this.c.getContext('2d'); this.x = 0; this.z = 0; this.s = 1; this.col = PINS[0]; const P = new Map(); let moved = 0, gap = 0; const c = this.c, at = e => { const b = c.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
-    c.addEventListener('pointerdown', e => { e.preventDefault(); try { c.setPointerCapture(e.pointerId); } catch { /* synthetic */ } P.set(e.pointerId, at(e)); if (P.size === 1) moved = 0; gap = 0; }); c.addEventListener('pointermove', e => { this.hover = at(e); const p = P.get(e.pointerId); if (!p) return this.draw(); const q = at(e); moved += Math.hypot(q[0] - p[0], q[1] - p[1]); P.set(e.pointerId, q); if (P.size === 2) { const [a, b] = [...P.values()], l = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) this.zoom(l / gap, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); gap = l; moved = 99; } else if (moved > 5) { this.x -= (q[0] - p[0]) / this.s; this.z -= (q[1] - p[1]) / this.s; } this.draw(); });
+    c.addEventListener('pointerdown', e => { e.preventDefault(); try { c.setPointerCapture(e.pointerId); } catch { /* synthetic */ } P.set(e.pointerId, at(e)); if (P.size === 1) moved = 0; gap = 0; }); c.addEventListener('pointermove', e => { this.hover = at(e); const p = P.get(e.pointerId); if (!p) return this.schedule(); const q = at(e); moved += Math.hypot(q[0] - p[0], q[1] - p[1]); P.set(e.pointerId, q); if (P.size === 2) { const [a, b] = [...P.values()], l = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) this.zoom(l / gap, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); gap = l; moved = 99; } else if (moved > 5) { this.x -= (q[0] - p[0]) / this.s; this.z -= (q[1] - p[1]) / this.s; } this.schedule(); });
     const up = e => { const p = P.get(e.pointerId); P.delete(e.pointerId); if (!p || e.type !== 'pointerup' || moved > 5 || P.size) return; const [x, z] = this.world(...p); d.toggle(x, z, 15 / this.s, this.col); this.draw(); }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('pointerleave', () => { this.hover = null; this.draw(); }); c.addEventListener('wheel', e => { e.preventDefault(); this.zoom(Math.exp(-clamp(e.deltaY, -120, 120) * .0022), ...at(e)); this.draw(); }, { passive: false });
     const cols = this.e.querySelector('.cols5'); PINS.forEach((k, i) => { const b = document.createElement('button'); b.style.background = k; b.setAttribute('aria-label', 'Цвет отметки ' + (i + 1)); b.className = i ? '' : 'on'; b.onclick = () => { this.col = k; cols.querySelectorAll('button').forEach(q => q.classList.toggle('on', q === b)); }; cols.append(b); });
-    this.e.querySelector('[data-in]').onclick = () => { this.zoom(1.5); this.draw(); }; this.e.querySelector('[data-out]').onclick = () => { this.zoom(1 / 1.5); this.draw(); }; this.e.querySelector('[data-me]').onclick = () => { const { P: p } = d.state(); this.x = p.x; this.z = p.z; this.s = Math.max(this.s, 1.1); this.draw(); }; this.e.querySelector('[data-wipe]').onclick = () => { d.clear(); this.draw(); }; new ResizeObserver(() => this.draw()).observe(c);
+    this.e.querySelector('[data-in]').onclick = () => { this.zoom(1.5); this.draw(); }; this.e.querySelector('[data-out]').onclick = () => { this.zoom(1 / 1.5); this.draw(); }; this.e.querySelector('[data-me]').onclick = () => { const { P: p } = d.state(); this.hideSites(); this.select(null); this.x = p.x; this.z = p.z-this.rise(p.x,p.z); this.s = Math.max(this.s, 1.1); this.draw(); }; this.wipe=this.e.querySelector('[data-wipe]');
+    this.wipe.onclick=()=>{
+      if (this.wipeTimer) {
+        d.clear();this.resetWipe();this.draw();if(!this.panel.hidden)this.listSites();
+      } else {
+        this.wipe.textContent='Удалить все?';
+        this.wipeTimer=setTimeout(()=>this.resetWipe(),3000);
+      }
+    };
+    this.panel = this.e.querySelector('#sitesPanel');
+    this.query = this.e.querySelector('#siteQuery');
+    this.selection = this.e.querySelector('#selectedSite');
+    this.search = this.e.querySelector('[data-search]');
+    this.type = 'all';
+    this.search.onclick=()=>{
+      if (!this.panel.hidden) return this.hideSites();
+      this.select(null);
+      this.panel.hidden=false;
+      this.search.setAttribute('aria-expanded','true');
+      this.listSites();
+      if (!matchMedia('(pointer:coarse)').matches) this.query.focus();
+    };
+    this.e.querySelector('[data-hide-sites]').onclick=()=>this.hideSites();
+    this.e.querySelector('[data-goal]').onclick=()=>this.centerGoal();
+    this.query.oninput=()=>this.listSites();
+    this.query.onkeydown=e=>{
+      if(e.key==='Enter') this.panel.querySelector('#siteRows button')?.click();
+    };
+    this.panel.querySelectorAll('[data-type]').forEach(b=>b.onclick=()=>{
+      this.type=b.dataset.type;this.listSites();
+    });
+    this.e.querySelector('[data-deselect]').onclick=()=>this.select(null);
+    this.e.querySelector('[data-pin-site]').onclick=()=>{
+      const o=this.selected;
+      if(!o)return;
+      d.toggle(o.x,o.z,2,this.col);this.draw();
+    };
+     new ResizeObserver(() => this.draw()).observe(c);
+  }
+  schedule() {
+    if(this.pending)return;
+    this.pending=requestAnimationFrame(()=>{this.pending=0;this.draw();});
+  }
+  resetWipe(){
+    clearTimeout(this.wipeTimer);this.wipeTimer=0;this.wipe.textContent='Очистить';
+  }
+  hideSites() {
+    this.panel.hidden=true;
+    this.search.setAttribute('aria-expanded','false');
+    this.query.blur();
+  }
+  centerGoal() {
+    const {goal,P}=this.d.state();
+    if(!goal)return;
+    this.hideSites();this.select(null);
+    this.x=(goal.x+P.x)/2;
+    this.z=(goal.z-this.rise(goal.x,goal.z)+P.z-this.rise(P.x,P.z))/2;
+    const dx=Math.abs(goal.x-P.x),dz=Math.abs(goal.z-P.z);
+    this.s=clamp(Math.min(this.w*.7/(dx+1),this.h*.55/(dz+1)),Math.min(this.w,this.h)/(END-O)*.95,1.9);
+    this.draw();
+  }
+  select(site) {
+    this.selected=site;
+    this.selection.hidden=!site;
+    if(site){
+      this.hideSites();this.x=site.x;this.z=site.z-this.rise(site.x,site.z);
+      this.s=clamp(this.s,1.3,2);
+    }
+    this.draw();
+  }
+  listSites() {
+    const {P,pins,early}=this.d.state(),type=this.type;
+    const clean=t=>t.toLocaleLowerCase('ru').replaceAll('ё','е').trim();
+    const q=clean(this.query.value);
+    for(const b of this.panel.querySelectorAll('[data-type]')) b.setAttribute('aria-pressed',String(b.dataset.type===type));
+    const list=this.panel.querySelector('#siteRows');
+    const all=[...SITES.filter(o=>!(early&&o.k==='job')),...pins.map(([x,z,c],i)=>({x,z,c,k:'pin',n:'Метка '+(i+1)}))];
+    const rows=all.filter(o=>(type==='all'||type===o.k) && clean(o.n).includes(q))
+      .map(o=>({o,d:Math.round(dist2(o.x,o.z,P.x,P.z))})).sort((a,b)=>a.d-b.d);
+    const f=document.createDocumentFragment();
+    for(const {o,d} of rows) {
+      const b=document.createElement('button'),n=document.createElement('span'),m=document.createElement('small');
+      n.textContent=o.n;m.textContent=d+' м';b.style.setProperty('--site',o.c||'#c0472d');
+      b.append(n,m);b.onclick=()=>this.select(o);f.append(b);
+    }
+    list.replaceChildren(f);list.scrollTop=0;
+    if(!rows.length)list.textContent=type==='pin' && !pins.length ? 'Поставь первую метку нажатием на карту.' : 'Совпадений нет';
   }
   world(px, py, flat) { const x = this.x + (px - this.w / 2) / this.s, z0 = this.z + (py - this.h / 2) / this.s; let z = z0; if (!flat) for (let i = 0; i < 6; i++) z = z0 + this.rise(x, z); return [x, z]; }
   rise(x, z) { return this.d.map()?.F && !inCity(x, z) ? Math.max(0, land(x, z)) * F : 0; } // metres a point of the ground is shifted up on the slanted picture
   zoom(f, px = this.w / 2, py = this.h / 2) { const [a, b] = this.world(px, py, 1); this.s = clamp(this.s * f, Math.min(this.w, this.h) / (END - O) * .95, 4); const [u, v] = this.world(px, py, 1); this.x += a - u; this.z += b - v; }
-  open() { this.e.hidden = false; const { P } = this.d.state(); this.s = Math.max(innerWidth/(END-O),Math.min(innerWidth/1280,innerHeight/1000));
+  open() {
+    this.hideSites();this.selected=null;this.selection.hidden=true;this.query.value='';this.type='all';this.hover=null;this.resetWipe();
+    this.e.hidden = false; const { P } = this.d.state(); this.s = Math.max(innerWidth/(END-O),Math.min(innerWidth/1280,innerHeight/1000));
     this.x = clamp(-225,P.x-innerWidth*.32/this.s,P.x+innerWidth*.32/this.s);
     this.z = clamp(-140,P.z-innerHeight*.32/this.s,P.z+innerHeight*.32/this.s); this.draw(); }
   draw() {
     if (this.e.hidden) return; const c = this.c, D = Math.min(devicePixelRatio, 2.5), w = this.w = c.clientWidth, h = this.h = c.clientHeight; if (!w) return; if (c.width !== Math.round(w * D)) c.width = Math.round(w * D); if (c.height !== Math.round(h * D)) c.height = Math.round(h * D); const g = this.g, s = this.s, st = this.d.state(), M = this.d.map(), half = [w / 2 / s, h / 2 / s]; for (const [a, i] of [['x', 0], ['z', 1]]) this[a] = (END - O) / 2 < half[i] ? (O + END) / 2 : clamp(this[a], O + half[i], END - half[i]);
     const X = v => (v - this.x) * s + w / 2, Y = v => (v - this.z) * s + h / 2, Q = (x, z) => Y(z - this.rise(x, z)); g.setTransform(D, 0, 0, D, 0, 0); g.fillStyle = '#134060'; g.fillRect(0, 0, w, h); g.imageSmoothingQuality = 'high'; g.drawImage(M.c, X(O), Y(O), (END - O) * s, (END - O) * s);
+    const measure=o=>Math.round(dist2(o.x,o.z,st.P.x,st.P.z))+' м';
+    this.wipe.disabled=!st.pins.length;
+    const goalButton=this.e.querySelector('[data-goal]');
+    goalButton.disabled=!st.goal;
+    const dist=st.goal?measure(st.goal):'';
+    const distance=this.e.querySelector('#mapDistance');
+    if(distance.textContent!==dist)distance.textContent=dist;
     const taken=[];
+    if(this.selected) {
+      const a=this.selected, x=X(a.x),y=Q(a.x,a.z);
+      const already=st.pins.some(([px,pz])=>dist2(a.x,a.z,px,pz)<2);
+      const name=this.selection.querySelector('b');
+      if(name.textContent!==a.n)name.textContent=a.n;
+      const hint=measure(a)+' по прямой', sub=this.selection.querySelector('small');
+      if(sub.textContent!==hint)sub.textContent=hint;
+      const pinBtn=this.selection.querySelector('[data-pin-site]');
+      const txt=already?'Снять метку':'Отметить';
+      if(pinBtn.textContent!==txt)pinBtn.textContent=txt;
+      g.save();g.beginPath();g.moveTo(X(st.P.x),Q(st.P.x,st.P.z));g.lineTo(x,y);
+      g.strokeStyle='#182338';g.lineWidth=5;g.stroke();g.setLineDash([8,6]);g.strokeStyle='#ffd26b';g.lineWidth=3;g.stroke();g.restore();
+    }
     const label=(n,x,y,f=14,col='#fff',optional=false)=>{
       g.font='700 '+f+'px Maru, sans-serif';
       const a=g.measureText(n).width/2+6;
@@ -90,7 +198,10 @@ export class Atlas {
     let near=null,nd=20;
     const r=clamp(6+s*3,7,13), dots=[], labels=[];
     if(st.goal)taken.push([X(st.goal.x),Q(st.goal.x,st.goal.z)-22,55]);
-    for(const o of [...SITES].sort((a,b)=>(a.k==='shop')-(b.k==='shop'))){
+    if(this.siteCount!==SITES.length){
+      this.siteCount=SITES.length;this.ordered=[...SITES].sort((a,b)=>(a.k==='shop')-(b.k==='shop'));
+    }
+    for(const o of this.ordered){
       if(st.early&&o.k==='job')continue;
       const x=X(o.x),y=Q(o.x,o.z);
       if(x<-20||y<-20||x>w+20||y>h+20)continue;
@@ -106,6 +217,11 @@ export class Atlas {
     for (const [x, z, c2] of st.pins) { pin(g, X(x), Q(x, z), c2, 9); if (s > .5) label(Math.round(dist2(x, z, st.P.x, st.P.z)) + ' м', X(x), Q(x, z) + 15, 12); } if (st.goal) { const x = X(st.goal.x), y = Q(st.goal.x, st.goal.z); const glow=g.createRadialGradient(x,y,0,x,y,50);
       glow.addColorStop(0,'#ff3d97bf');glow.addColorStop(1,'#ff3d9700');
       g.fillStyle=glow;g.fillRect(x-50,y-50,100,100);g.strokeStyle = '#ff4f9a'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 15, 0, 7); g.stroke(); g.fillStyle = '#ff4f9a'; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); label('Задание', x, y - 23, 17, '#ffabd5'); }
+    if(this.selected){
+      const o=this.selected,x=X(o.x),y=Q(o.x,o.z);
+      g.save();g.beginPath();g.arc(x,y,r+6,0,Math.PI*2);g.strokeStyle='#141c30';g.lineWidth=6;g.stroke();
+      g.strokeStyle='#ffca50';g.lineWidth=3;g.stroke();g.restore();
+    }
     if (st.M) { g.fillStyle = st.M.c; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(X(st.M.x), Q(st.M.x, st.M.z), 6.5, 0, 7); g.fill(); g.stroke(); } g.save(); g.translate(X(st.P.x), Q(st.P.x, st.P.z)); g.rotate(-st.P.r + Math.PI); g.fillStyle = '#fff'; g.strokeStyle = '#2a1424'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, -14); g.lineTo(10, 11); g.lineTo(0, 5); g.lineTo(-10, 11); g.closePath(); g.fill(); g.stroke(); g.restore(); if (near) label(near.n, X(near.x), Q(near.x, near.z) - r - 8, 16, '#ffd03a');
   }
 }

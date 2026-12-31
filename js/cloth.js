@@ -10,6 +10,6 @@ export function cloth(scene) {
   const t = new THREE.TextureLoader().load('models/tex/cloth.webp' + (window.VER || '')); t.anisotropy = 4;
   const m = new THREE.Mesh(g, std({ uniforms: { ...U, uMap: { value: t } }, side: THREE.DoubleSide,
     vertexShader: `uniform float uTime; attribute vec3 aT; varying vec2 vU; varying vec3 vW,vN; void main(){ vU=aT.xy; float a=uTime*2.1+position.x*.7+position.z*.9+aT.x*9.; vec3 p=position+normal*(sin(a)*.13+.10)*aT.z; vN=normalize(normal+vec3(normal.z,0.,-normal.x)*cos(a)*.35*aT.z); vW=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
-    fragmentShader: COMMON + `uniform sampler2D uMap; varying vec2 vU; varying vec3 vW,vN; void main(){ vec3 n=normalize(vN); if(dot(n,cameraPosition-vW)<0.)n=-n; vec3 c=texture(uMap,vU).rgb; float l=smoothstep(-.02,.24,dot(n,uSun))*shadow(vW,n); c*=mix(uGnd,uSky,n.y*.5+.5)+uSunCol*l*.85; gl_FragColor=vec4(fog(c,vW),1.); }` }));
+    fragmentShader: COMMON + `uniform sampler2D uMap; varying vec2 vU; varying vec3 vW,vN; void main(){ if(VEIL(vW))discard; vec3 n=normalize(vN); if(dot(n,cameraPosition-vW)<0.)n=-n; vec3 c=texture(uMap,vU).rgb; float l=smoothstep(-.02,.24,dot(n,uSun))*shadow(vW,n); c*=mix(uGnd,uSky,n.y*.5+.5)+uSunCol*l*.85; gl_FragColor=vec4(fog(c,vW),1.); }` }));
   m.matrixAutoUpdate = false; scene.add(m);
 }
