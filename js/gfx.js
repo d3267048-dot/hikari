@@ -13,12 +13,12 @@ export const U = {
   uCurve: { value: new THREE.Vector4() }, uElevation: { value: 0 },
   uTime: { value: 0 }, uSun: { value: V3(0, 1, 0) }, uSunL: { value: V3(0, 0, 1) }, uAo: { value: null }, uSunCol: { value: V3(1, 1, 1) }, uSky: { value: V3() }, uGnd: { value: V3() },
   uFog: { value: V3() }, uGlow: { value: V3() }, uFogD: { value: .005 }, uNight: { value: 0 }, uTop: { value: V3() }, uHor: { value: V3() },
-  uShMap: { value: null }, uShMat: { value: new THREE.Matrix4() }, uShOn: { value: 0 }, uTex: { value: null }, uNoise: { value: null }, uCloud: { value: null }, uCl: { value: 0 }, uWet: { value: 1 }, uRain: { value: 0 }, uSnow: { value: 0 }, uCold: { value: V3(-430, -890, 150) }, uPw: { value: 1 }, uGust: { value: 0 }, uMoon: { value: 0 }, uStar: { value: new THREE.Vector4(0, 0, 0, -1) }, uWarm: { value: new THREE.Vector4(0, -99, 0, 1) }, uHt: { value: null }, uMk: { value: null }, uShS: { value: 1024 }, uMe: { value: V3(0, -99, 0) }, uBd: { value: new THREE.Vector4(0, 0, 0, 0) }, uRf: { value: null }, uRm: { value: new THREE.Matrix4() }, uRo: { value: 0 },
+  uShMap: { value: null }, uShMat: { value: new THREE.Matrix4() }, uShOn: { value: 0 }, uTex: { value: null }, uNoise: { value: null }, uCloud: { value: null }, uCl: { value: 0 }, uWet: { value: 1 }, uRain: { value: 0 }, uSnow: { value: 0 }, uCold: { value: V3(-430, -890, 150) }, uPw: { value: 1 }, uGust: { value: 0 }, uMoon: { value: 0 }, uStar: { value: new THREE.Vector4(0, 0, 0, -1) }, uWarm: { value: new THREE.Vector4(0, -99, 0, 1) }, uTor: { value: new THREE.Vector4(0, -99, 0, 1) }, uTorD: { value: new THREE.Vector4(0, 0, 1, 0) }, uHt: { value: null }, uMk: { value: null }, uShS: { value: 1024 }, uMe: { value: V3(0, -99, 0) }, uBd: { value: new THREE.Vector4(0, 0, 0, 0) }, uRf: { value: null }, uRm: { value: new THREE.Matrix4() }, uRo: { value: 0 },
 };
 
 export const COMMON = /* glsl */`
 float lum0(vec3 c){ return dot(c,vec3(.33)); }
-uniform vec3 uSun,uSunL,uSunCol,uSky,uGnd,uFog,uGlow; uniform float uTime,uFogD,uNight,uShOn,uWet,uShS,uRain,uPw,uSnow; uniform vec3 uCold; uniform vec4 uWarm; uniform highp sampler2DShadow uShMap; uniform sampler2D uNoise,uAo; uniform mat4 uShMat;
+uniform vec3 uSun,uSunL,uSunCol,uSky,uGnd,uFog,uGlow; uniform float uTime,uFogD,uNight,uShOn,uWet,uShS,uRain,uPw,uSnow; uniform vec3 uCold; uniform vec4 uWarm,uTor,uTorD; uniform highp sampler2DShadow uShMap; uniform sampler2D uNoise,uAo; uniform mat4 uShMat;
 uniform vec3 uMe; float h12(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 #define VEIL(w) (h12(floor(gl_FragCoord.xy))<veil(w)*1.02) // cloth and signs step aside when they hang between the lens and the hero
 float veil(vec3 w){ vec3 e=uMe+vec3(0.,1.1,0.)-cameraPosition,q=w-cameraPosition; float L=length(e); e/=L; float al=dot(q,e); return step(L,14.)*max((1.-smoothstep(.8,1.5,length(q-e*al)))*step(al,L-.4),1.-smoothstep(1.2,2.4,length(q))); }
@@ -34,7 +34,9 @@ float shadow(vec3 w,vec3 n){ if(inTun(w)>.5)return smoothstep(-90.,-78.5,w.z)*.2
 vec3 calm(vec3 b){ float m=max(b.r,max(b.g,b.b)),s=(m-min(b.r,min(b.g,b.b)))/(m+.001); float gr=step(b.r,b.g)*step(b.b,b.g)*s; b=mix(vec3(dot(b,vec3(.34,.52,.14))),b,1.-(.42+.16*gr)*smoothstep(.38,.95,s)); return b*mix(vec3(1.),vec3(1.12,.94,.86),gr); } // paint of the world is quieter than the heroes
 // baked daylight of the city: x = open sky, y = things touching the ground here
 vec2 sky(vec3 w){ vec2 u=(w.xz+368.)/736.; if(u.x<.002||u.y<.002||u.x>.998||u.y>.998)return vec2(1.,0.); vec3 t=textureLod(uAo,u,0.).rgb; return vec2(mix(t.r,1.,clamp(w.y/(t.g*24.+2.),0.,1.)),t.b*exp(-max(w.y-.1,0.)*1.6)); }
-vec3 fog(vec3 c,vec3 w){ vec3 d=w-cameraPosition; float l=length(d); d/=l; float dy=1.-uNight,lf=l*uFogD,f=1.-exp(-lf*sqrt(lf));
+// the lantern of the two heroes: a drawn beam with a firm edge that wakes the colours it falls on
+float torch(vec3 w){ vec3 d=w-uTor.xyz; float l=length(d); if(uTorD.w<.01||l>uTor.w)return 0.; float a=dot(d/l,uTorD.xyz); return uTorD.w*max(smoothstep(.835,.858,a)*(.66+.34*smoothstep(.86,.97,a))*smoothstep(uTor.w,uTor.w*.5,l)*smoothstep(.35,1.3,l),.30*smoothstep(2.4,.8,l)); }
+vec3 fog(vec3 c,vec3 w){ float tl=torch(w); if(tl>.001){ vec3 q=c*(1.+tl*vec3(2.15,1.62,.80))+tl*vec3(.050,.032,.010); c=mix(q,q/(.72+.42*max(q.r,q.g)),step(.67,max(q.r,q.g))); } vec3 d=w-cameraPosition; float l=length(d); d/=l; float dy=1.-uNight,lf=l*uFogD,f=1.-exp(-lf*sqrt(lf));
   float g=max(dot(d,uSunL),0.); g*=g*g; float lw=.76*l/(l+50.)*dy; // thin haze first drains colour, then covers
   c=mix(c,mix(vec3(dot(c,vec3(.33))),uFog,.55),lw*.62); vec3 fc=mix(uFog,uGlow,g*.8); float sunAir=dy*uShOn*(1.-.75*uRain)*l/(l+19.);
   float scatter=smoothstep(.3,.92,dot(d,uSunL))*sunAir;

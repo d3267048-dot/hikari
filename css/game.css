@@ -282,3 +282,5 @@ clip-path:polygon(0 6px,3% 2px,7% 7px,12% 3px,18% 6px,24% 1px,31% 5px,37% 2px,44
 @media(orientation:portrait) and (max-width:760px){#map .mtop button:not(.cols5 button){font-size:13.5px;padding-left:6px;padding-right:6px;white-space:nowrap}#mapDistance{font-size:16px;white-space:nowrap}}
 #prompt .hd{display:inline-block;margin-left:9px;padding-left:9px;border-left:2px solid #22283c40;color:#d4301f}
 #quest b.pop{animation:none}#quest:has(b.pop){animation:slip .4s}@keyframes slip{0%{translate:36px 0;opacity:0}}
+/* who holds the lantern tonight */
+#tools .tor{border-color:#f2b63266}#tools .tor.me{background:#f2b632;color:#22283c}#tools .tor.me b{color:#22283c}#tools .tor.me .pi{color:#c8432c;filter:none}body.fight #tools>.tor:not(:last-child){opacity:1!important}

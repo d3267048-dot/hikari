@@ -344,6 +344,7 @@ export class Actor {
     if (s.act === 'throw' && !this.rig?.fc) { k = 34; const q = e(.3, .55); S(5, lerp(-2.6, -.6, q), 0, -.3); S(6, lerp(-1.5, -.1, q)); S(1, lerp(-.2, .3, q), lerp(-.6, .5, q)); S(3, -.8, 0, .4); S(7, -.4); S(10, .4); }
     if (s.act === 'hit') { k = 30; S(1, -.5 * (1 - p), .3); S(2, .3); S(3, -.3, 0, .8); S(5, -.3, 0, -.8); S(4, -.7); S(6, -.7); S(7, -.2); S(8, .4); S(10, .2); S(11, .3); }
     if (s.act === 'use') { S(1, .55); S(5, -1.1); S(6, -.5 + Math.sin(tm * 14) * .2); S(3, -1.1); S(4, -.5 + Math.cos(tm * 14) * .2); S(7, -.7); S(8, 1.3); S(10, .3); S(11, 1.1); hy = -.22; }
+    if (this.ln && !s.swim && !s.ride && !s.down && !s.ko && !s.wall) { S(3, -1.18 + Math.sin(tm * 2.2) * .02 + (v > 4 ? Math.sin(this.ph * 2) * .05 : 0), 0, .16); S(4, -.62); } // the lantern is held up and forward
     if (this.rig?.plain) { if (s.act === 'use') { S(1, .16); S(2, .22); hy = 0; for (const i of [7, 8, 10, 11]) S(i, 0); } t[3] *= .6; if (!this.rig.arms) for (let i = 9; i < 21; i++) t[i] = 0; else if (!s.talk) for (let i = 9; i < 21; i++) t[i] *= .55; } // sculpted townsfolk keep what they carry
     if (s.gy && this.rig?.fc && !s.act && !s.air && !s.sit && !s.swim && !s.ride && !s.down && v < 6.5) { // each foot stands on what is under it: steps, kerbs, slopes
       const B = this.b, len = i => Math.hypot(B[i].position.x, B[i].position.y, B[i].position.z), l1 = len(8), l2 = len(9), t0 = t[0], cr = Math.cos(yaw0), sr = Math.sin(yaw0), F = []; this.ft ??= [0, 0];
